@@ -1,0 +1,15 @@
+# MSFP Media
+
+A language for media: what a title is, what a copy of it is, and how a
+caller lists them, asks to play one, fetches it and reports on the
+playback. A carrier brings it between two ends and decides who may use
+it: [MSFP](https://github.com/msfp-io/msfp-spec) between servers, a
+product's own API between its players and its server.
+
+- [The specification, version 0 (draft)](spec/v0/README.md)
+- [The registry](spec/registry.md): the values of the open fields that
+  describe media
+
+## Licence
+
+[CC BY 4.0](LICENSE).
