@@ -154,17 +154,21 @@ combinations of `purpose` and `delivery`, unknown values), and
    `409` `delivery-refused` the delivery as such: a `delivery` it
    doesn't make, bandwidth (the copy's overall rate, `size` × 8 /
    `durationMs`, above the cap of step 6, for `file` or `remux`), its
-   policy, or a delivery it can't make of that copy. It refuses with
+   policy, or a delivery it can't make of that copy (`file` of a copy
+   in several parts). It refuses with
    `409` `target-refused` a target it doesn't make: a remux's media
-   type, a transcode codec, a `copy` or a `range` (sections 2.1 and
-   2.7), or a subtitle to burn
+   type, a remux or transcode whose segment format can't carry the
+   copy's streams (`mp2t` of DTS or FLAC), a transcode codec, a `copy`
+   or a `range` (sections 2.1 and 2.7), or a subtitle to burn
    ([video section 5.1](video.md#51-the-request)). It never serves another delivery than the
    one asked. With `capabilities`, it picks the delivery as section 2.8
    says. With neither, it serves the baseline (section 2.7).
 8. It starts the playback within the carrier's limits and the source's
    transcode budget (section 2.6). A playback that `replaces` names
    counts as this one's: the limits are checked as if it had ended. Over them: the carrier's refusal, or
-   `503` `server-busy`. When it has no way to play the copy at all:
+   `503` `server-busy`. When the media can't be reached now (a drive
+   offline, a source it relays from that doesn't answer): `503`
+   `unreachable`. When it has no way to play the copy at all:
    `409` `not-playable`.
 9. It answers `200` with the playback.
 
@@ -192,7 +196,7 @@ and cleans every field, as listed.
 | `audioTrack` | string, optional | the audio track playing, `a<n>` | another form: cleared |
 | `audioRenditions` | boolean, optional | `true`: the playlist carries every audio track as a rendition ([fetching section 3.1](fetching.md#31-hls-playlists)); `false` or absent: the source made none | anything but a boolean: refused; `true` with `protocol` `file`: dropped |
 | `maxBitrateKbps` | integer, optional | the cap in effect | not an integer: refused; out of 0 to 10,000,000: dropped |
-| `progressSeconds` | integer, optional | how often the source wants a `progress` report, in seconds (section 3) | 45 to 120; absent, not an integer or out of range: 60 |
+| `progressSeconds` | integer, optional | how often the source wants a `progress` report, in seconds (section 3); a source that sends it must send 45 to 120 | 45 to 120; absent, not an integer or out of range: 60 |
 
 The content parts may add members: [video section 5.3](video.md#53-the-answer)
 adds `subtitles`, the subtitle tracks served apart, and `fontCount`, the
@@ -235,7 +239,10 @@ source ends the old one at that moment (section 5); the carrier's
 counts never count both. When the new `play` is refused, the old
 playback stays as it was. A `replaces` that names no live playback of
 this caller is ignored, as if absent: the caller learns nothing of
-other callers' playbacks. Switching the audio track needs no new playback when
+other callers' playbacks. A playback may replace one of another title
+or another purpose. The replaced playback frees at once what it held
+at once (a stream, a transcode, a download under way), never a count
+of a day: a replaced download still counts in the day's downloads. Switching the audio track needs no new playback when
 the copy is delivered as `file` (it holds every track) or served with
 audio renditions (`audioRenditions` `true` in the answer).
 
@@ -281,7 +288,8 @@ something else; any other
 `type`, or a body without one, means busy now. A body that isn't JSON
 counts as a body without a `type`. A `429` or `503`, a refusal the
 carrier doesn't vouch for, and no answer at all mean busy now. Any other refusal of the language (`400`, `404`, `500`)
-means not playable.
+means not playable: on `play`, a `500` is read as not playable, though
+[base section 4](base.md#4-refusals) calls it temporary for other calls.
 
 With `capabilities` (section 2.8), the source picks only deliveries it
 makes: it never answers `delivery-refused` or `target-refused`, and answers `not-playable`
@@ -657,7 +665,8 @@ caller's, except for a download's late reports (section 6).
 `progressSeconds` (section 2.3), 45 to 120 seconds, 60 when absent, is
 how often the caller sends `progress` while the viewer watches, paused
 too: about every `progressSeconds`, never more often than every 45
-seconds, and at once when the viewer pauses or resumes. The **idle
+seconds, except that it reports at once when the viewer pauses or
+resumes, however soon after the last report. The **idle
 limit** is twice the interval (2 minutes with the default): the source
 ends a playback that has had neither a progress report nor a media
 request for that long (section 5), except a download (section 6).

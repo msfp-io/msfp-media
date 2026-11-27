@@ -255,7 +255,7 @@ retried, after `retryAfter` when it carries one.
 | target not possible | 409 | `target-refused` | `This target is refused` | final for that target; may carry `instead` | `play` | the source doesn't make a target the request names: a remux's `mediaType`, a transcode codec, a `range`, a `copy` the segment format can't carry, a subtitle to burn ([video section 5.1](video.md#51-the-request)), or a target value it doesn't know (section 3) | asks again with other targets (one of `instead`, when given), another delivery, or without `delivery`; when nothing it can use is left, tells the viewer "not playable" |
 | no way at all | 409 | `not-playable` | `This item can't be played` | final | `play` | the source has no way to play its copy | tells the viewer "not playable" |
 | no such playback | 410 | `playback-stopped` | `Playback was stopped` | final | `progress` | the playback isn't live, or isn't this caller's | stops the viewer's player |
-| failed | 500 | `internal-error` | `Internal error` | temporary | every call | the source failed | tries again later, as for no answer |
+| failed | 500 | `internal-error` | `Internal error` | temporary | every call | the source failed | tries again later, as for no answer; on `play`, tells the viewer "not playable" ([playing section 2.5](playing.md#25-refusals)) |
 | busy | 503 | `server-busy` | `The server is busy; try again shortly` | temporary, with `retryAfter` when the source knows | `play`; every call when the source is full | the source's transcodes, or its capacity, are all in use | waits; on `play`, tells the viewer "busy now" |
 | unreachable | 503 | `unreachable` | `The media can't be reached now` | temporary | `play`, `image`, `previews`, `lyrics` | the source can't reach the media it holds now (its storage or its media server doesn't answer) | waits; on `play`, tells the viewer "busy now" |
 | ticket refused | 404 | `ticket-refused` | `Ticket refused` | final for that ticket | media fetches (section 5) | the ticket isn't live, or doesn't open that URL | as section 5 says: a new ticket comes only from a new call |
@@ -264,7 +264,9 @@ retried, after `retryAfter` when it carries one.
   what the caller may see is answered as one that doesn't exist:
   `not-found` (`playback-stopped` on `progress`). The source never
   tells the caller that something exists which it may not see. `gone`
-  is sent only for a title the caller could see.
+  is sent only for a title the caller could see. A source answers
+  `gone` for as long as it remembers the title; it need not remember it
+  for any set time, and one it has forgotten gets `not-found`.
 - **`instead`**, on `delivery-refused` and `target-refused` only in version 0: at most 4
   entries, each an object holding the members of a `play` request that
   name what to serve (`delivery`, with `mediaType` or `transcode` where
@@ -272,7 +274,8 @@ retried, after `retryAfter` when it carries one.
   which the source would serve of the same copy and track, for the same
   purpose. It is a hint: a `play` that asks for one of them may still be
   refused, by limits for instance. A caller skips an entry that isn't
-  an object, or whose members break the forms of `play`'s request; it
+  an object, that has no `delivery` (the baseline is never named in
+  `instead`), or whose members break the forms of `play`'s request; it
   ignores `instead` that isn't an array, and any entries past 4. A
   source never names in `instead` a delivery it would refuse right now
   for that request.

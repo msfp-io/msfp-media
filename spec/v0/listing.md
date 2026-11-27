@@ -227,7 +227,8 @@ Test cases: `titlePages` in
 - After a whole-list reading, the caller drops every title of that
   source it didn't see in the reading's pages, among those the reading
   covers (section 3.6). After a changes reading, it keeps `titles` (new
-  or changed) and drops `gone`.
+  or changed) and drops `gone`. With `kind`, a changes answer's `gone`
+  holds only keys of that kind.
 - A reading counts only once its last page is read. A whole-list reading
   that fails halfway (a failed answer, no answer, its time used up)
   changes nothing: the caller keeps the list of its last complete reading
@@ -276,8 +277,8 @@ Members of the wrong JSON type ([base section 2.2](base.md#22-json)):
 
 Refusals: `404` `not-found` when the body isn't valid JSON, or
 `libraries` is present and isn't an array of strings, or `kind` or
-`under` is present and isn't a string, or `kind` isn't a token, or `under` or `after` is over
-512 bytes, or `since` isn't an integer; `500`; and the carrier's.
+`under` is present and isn't a string, or `kind` isn't a token, or `after` is present and isn't
+a string, or `under` or `after` is over 512 bytes, or `since` isn't an integer; `500`; and the carrier's.
 
 ### 3.4 Copies
 
