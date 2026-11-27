@@ -10,6 +10,12 @@ product's own API between its players and its server.
 - [The registry](spec/registry.md): the values of the open fields that
   describe media
 
+## How it's made
+
+MSFP Media is designed by its maintainer, who makes the decisions, and
+written with Claude (Anthropic's AI); Claude's commits carry a
+`Co-Authored-By: Claude` trailer.
+
 ## Licence
 
 [CC BY 4.0](LICENSE).
