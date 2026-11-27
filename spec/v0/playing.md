@@ -673,6 +673,15 @@ request for that long (section 5), except a download (section 6).
 Every report counts, paused or not; an open media response held by a
 paused player counts as use too.
 
+**Letting a paused playback end.** During a pause, a caller may stop
+reporting so that the source ends the playback at the idle limit and
+frees what it holds (a transcode, a stream). It reports the pause
+first, as above, and sends no `stop`: a `stop` would record the end of
+watching. When the viewer resumes after the playback ended, the caller
+starts a new `play` from the position it reported; a `progress` for
+the ended playback gets `410` (section 3), which the caller then
+expects.
+
 `at` is for progress made away from the caller (a download watched
 offline, section 6), reported when the device syncs, as it would have
 been during a playback. The caller sends reports with `at` in the order
