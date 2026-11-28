@@ -142,7 +142,7 @@ string is skipped alone, as is a value of `ids` that isn't in its
 scheme's form.
 
 Test cases: `titles` in
-[vectors/v0/video.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/video.json), each with what the
+[vectors/v0/video.json](../../vectors/v0/video.json), each with what the
 caller keeps.
 
 ### 3.2 Copies
@@ -456,7 +456,7 @@ scheme's values, to which the registry points); segment `kind` (section
 `hdr` (section 3.6); `threeD` (section 3.2).
 
 Test cases: `codecs` in
-[vectors/v0/video.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/video.json), what a caller reads from a stream's `codecs`.
+[vectors/v0/video.json](../../vectors/v0/video.json), what a caller reads from a stream's `codecs`.
 
 ### 3.6 Colour and dynamic range
 
@@ -573,7 +573,7 @@ Of `copies`, for films, episodes and extras:
 A title left with no copy is skipped (section 3.1).
 
 Test cases: `copies` in
-[vectors/v0/video.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/video.json), each with what the
+[vectors/v0/video.json](../../vectors/v0/video.json), each with what the
 caller keeps.
 
 ### 3.9 Extras
@@ -604,7 +604,7 @@ key is an extra's, with this member besides `copies`:
   (section 4.6), it shows the extra nowhere.
 
 Test cases: `extras` in
-[vectors/v0/video.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/video.json).
+[vectors/v0/video.json](../../vectors/v0/video.json).
 
 ### 3.10 The description of a local title
 
@@ -800,7 +800,7 @@ episodes by the owner's numbers.
   titles only to a caller the carrier allows them.
 
 Test cases: `localKeys` and `tvdbKeys` in
-[vectors/v0/video.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/video.json).
+[vectors/v0/video.json](../../vectors/v0/video.json).
 
 ### 4.6 Extras' keys
 
@@ -912,7 +912,7 @@ A `subtitles` entry is `{"id": "s<n>", "form": "text" or "picture",
   played as it is, or burned in.
 
 Test cases: `answers` in
-[vectors/v0/video.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/video.json), the members above
+[vectors/v0/video.json](../../vectors/v0/video.json), the members above
 as the caller reads them, with the URLs it builds.
 
 ### 5.4 Choosing the subtitles
@@ -997,7 +997,7 @@ repeats it.
   says.
 
 The `previewLayout` cases are among the `copies` of
-[vectors/v0/video.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/video.json).
+[vectors/v0/video.json](../../vectors/v0/video.json).
 
 ### 5.6 previews
 
@@ -1039,7 +1039,7 @@ Answer `200`:
   it answers with the carrier's own refusals.
 
 Test cases: `previews` in
-[vectors/v0/video.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/video.json).
+[vectors/v0/video.json](../../vectors/v0/video.json).
 
 ## 6. Media
 
@@ -1117,7 +1117,7 @@ The caller checks again everything it relays, as
   to its own people only.
 
 Test cases for sections 6.3 to 6.6 are in
-[vectors/v0/media.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/media.json): `webvtt`, `ass`,
+[vectors/v0/video.json](../../vectors/v0/video.json): `webvtt`, `ass`,
 `pgs` and `fonts`.
 
 ### 6.3 WebVTT
@@ -1533,9 +1533,8 @@ only, `font/ttf` for `00 01 00 00` and `true`, and `font/otf` for
 `OTTO`.
 
 Test cases: `fontSets` in
-[vectors/v0/video.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/video.json), the bounds on one
-copy's fonts; the checks of each font are `fonts` in
-[vectors/v0/media.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/media.json).
+[vectors/v0/video.json](../../vectors/v0/video.json), the bounds on one
+copy's fonts; the checks of each font are `fonts`, in the same file.
 
 ### 6.7 The image of a local title
 
@@ -1657,10 +1656,13 @@ MSFP's [playback](https://github.com/msfp-io/msfp-spec/blob/main/spec/v0/playbac
 **Choices this draft made, confirmed by the owner on 2026-11-17** (when the video rules were moved
 out of MSFP's `catalog`, `playback` and `media` on 2026-11-17):
 
-9. **The subtitle vectors stay in
-   [vectors/v0/media.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/media.json)**, a file named
+9. **The subtitle vectors** were in MSFP's `media.json`, a file named
    for the part that held these rules before, rather than in a new file
    for `video`: WebVTT, PGS, and since the revision ASS and fonts.
+   **Replaced** when MSFP Media's vectors moved into this repository,
+   one file per document (proposal 19): they are in
+   [vectors/v0/video.json](../../vectors/v0/video.json), with the rest
+   of video's.
 
 **Decided by the owner on 2026-11-18.**
 
@@ -1671,8 +1673,8 @@ out of MSFP's `catalog`, `playback` and `media` on 2026-11-17):
     describes each copy whole (sections 3.2 to 3.8), and is the one
     source of truth; the summary is gone. Its test cases, with the rest
     of what a caller keeps of a video title (section 3.1), are in a file
-    of their own, [vectors/v0/video.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/video.json);
-    the subtitle cases stay where point 9 says.
+    of their own, [vectors/v0/video.json](../../vectors/v0/video.json);
+    the subtitle cases are there too (point 9).
 11. **Platform neutrality** (sections 3, 4.1, 5.3, 5.4, 5.5 and 7): every
     subtitle track a copy holds is listed, with URLs for those the source can serve apart; episodes keyed by their TMDB episode ID;
     credits, markers without an end, BIF previews. With the rest of the

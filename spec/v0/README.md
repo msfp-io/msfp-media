@@ -128,14 +128,16 @@ section 4 says.
 
 ## Test vectors
 
-The test vectors are, for now, MSFP's, in
-[vectors/v0/](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/)
-of msfp-spec: copies and video titles (`video.json`), music keys,
-titles, queues and lyrics (`music.json`), `play`, `progress` and `stop`
-(`playback.json`), WebVTT, ASS, HLS, PGS and font cases (`media.json`),
-and strict JSON, language codes, open tokens, pages, opaque key parts
-and `local` images (`strict.json`). Each document names the case groups
-it uses. The vectors of the language will move here, and the
+The test vectors are in [vectors/v0/](../../vectors/v0/), one file per
+document: text encodings, strict JSON, language codes and open values
+(`base.json`), pages, the
+titles request, opaque key parts and `local` images (`listing.json`),
+`play`, `progress` and `stop` (`playing.json`), media names, ranges,
+the file's answers, relayed types and HLS (`fetching.json`), copies,
+video titles, WebVTT, ASS, PGS and font cases (`video.json`), and music
+keys, titles, queues and lyrics (`music.json`). Each document names the
+case groups it uses. They hold under any carrier: what only a carrier
+decides is in the carrier's own vectors, or an input of the case. The
 conformance suite will gain a player mode that tests MSFP Media alone.
 
 ## History

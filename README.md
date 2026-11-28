@@ -9,6 +9,8 @@ product's own API between its players and its server.
 - [The specification, version 0 (draft)](spec/v0/README.md)
 - [The registry](spec/registry.md): the values of the open fields that
   describe media
+- [The test vectors](vectors/README.md), and
+  [their generator](tools/vectors/)
 
 ## How it's made
 
@@ -18,4 +20,5 @@ written with Claude (Anthropic's AI); Claude's commits carry a
 
 ## Licence
 
-[CC BY 4.0](LICENSE).
+The specification: [CC BY 4.0](LICENSE). The test vectors
+(`vectors/`): [CC0 1.0](vectors/LICENSE), no conditions.

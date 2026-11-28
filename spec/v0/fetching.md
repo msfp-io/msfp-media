@@ -104,10 +104,8 @@ against their forms before it builds a URL with them, and the URLs it
 builds, split at `/` into their parts, are compared exactly as built:
 no part is decoded, normalized or resolved, and a URL with an empty
 part, a `.` or `..` part, a `%`, a query or a fragment is never fetched.
-Test cases: `mediaNames` in
-[vectors/v0/strict.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/strict.json), and `names` in
-[vectors/v0/media.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/media.json) (the names a
-source serves for a playback).
+Test cases: `mediaNames` and `names` (the names a source serves for a
+playback) in [vectors/v0/fetching.json](../../vectors/v0/fetching.json).
 
 ## 2. Requests
 
@@ -181,7 +179,7 @@ stops reading there.
 Test cases: `ranges` (a `Range` header against a size: well-formed,
 satisfiable, the bytes it names) and `fileAnswers` (the source's
 answers for the file, as the caller checks them, sections 2.1, 2.3 and
-3.2) in [vectors/v0/media.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/media.json).
+3.2) in [vectors/v0/fetching.json](../../vectors/v0/fetching.json).
 
 ### 2.2 Methods
 
@@ -270,11 +268,11 @@ own `mediaType` from the listing, whatever its top-level type, and as
 `video/*` or `audio/*` type made only of letters, digits and `.+-`,
 which it sends lowercased, and sends `application/octet-stream` instead
 of any other. Test cases: `relayTypes` in
-[vectors/v0/media.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/media.json).
+[vectors/v0/fetching.json](../../vectors/v0/fetching.json).
 
-Test cases for sections 3.1 to 3.4 are in
-[vectors/v0/media.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/media.json), beside video's
-subtitle cases. The largest sizes and counts (a 2 MiB playlist, 50,000
+Test cases for sections 3.1 to 3.4: `hls` in
+[vectors/v0/fetching.json](../../vectors/v0/fetching.json), and the subtitle and
+font checks in [vectors/v0/video.json](../../vectors/v0/video.json) (video sections 6.3 to 6.6). The largest sizes and counts (a 2 MiB playlist, 50,000
 URIs, cues or events, a 10 MiB font) aren't exercised there, for the
 size of the file.
 

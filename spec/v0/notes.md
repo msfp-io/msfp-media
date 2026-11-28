@@ -63,7 +63,7 @@ Media servers often give a track's language as the file says it: an ISO
 639-2/B code (`fre`, `ger`, `chi`) or a 639-2/T one (`fra`, `deu`,
 `zho`). [Base section 2.4](base.md#24-language-tags) has them sent as the
 ISO 639-1 code (`fr`, `de`, `zh`); the cases of `languageCodes` in
-[vectors/v0/strict.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/strict.json) cover the common
+[vectors/v0/base.json](../../vectors/v0/base.json) cover the common
 ones.
 
 ### Schemes

@@ -12,8 +12,8 @@ or how the two ends know each other: that is the carrier's.
 
 The words "must", "must not" and "should" carry their usual meaning in
 specifications. Every example uses `example.org` names and RFC 5737
-addresses. The test vectors are, for now, in MSFP's
-[vectors/v0/](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/).
+addresses. The test vectors are in
+[vectors/v0/](../../vectors/v0/).
 
 ## Contents
 
@@ -69,7 +69,8 @@ addresses. The test vectors are, for now, in MSFP's
   test: re-encoding the decoded bytes gives the same text. Lengths are
   fixed where the value is: 43 characters for 32 bytes, 22 for 16, 86 for
   64.
-- **hex**: lowercase `0–9 a–f` only. A SHA-256 is 64 characters.
+- **hex**: lowercase `0–9 a–f` only, at least one character. A SHA-256
+  is 64 characters.
 - **Decimal integers** written as text (outside JSON): `0` or
   `[1-9][0-9]*`, no sign, no white space, at most
   9,007,199,254,740,991 (2^53 − 1).
@@ -89,12 +90,26 @@ addresses. The test vectors are, for now, in MSFP's
   Each field gives its length, and what an empty name becomes. A caller
   treats names as text wherever it shows them, and may clean further.
 
+Test cases: `base64url`, `hex` and `decimals` in
+[vectors/v0/base.json](../../vectors/v0/base.json).
+
 ### 2.2 JSON
 
 - Bodies are I-JSON (RFC 7493): UTF-8 without a byte order mark; no
   surrogate code points (escaped or not, so no lone surrogates) and no
   noncharacters; no object with the same member name twice, names being
   compared after their escapes are decoded.
+- A body must be a JSON object. A body that is a string, a number,
+  `true`, `false`, `null` or an array at the top is refused.
+- A body must nest no value more than 64 levels deep. The body's object
+  is at level 0; a member's value, or an array's entry, is one level
+  deeper than the object or array that holds it. A body with a value at
+  level 65 is refused.
+- A number must be within the range of an IEEE 754 double: one whose
+  magnitude rounds above the largest double (about 1.8 × 10^308, such
+  as `1e400` or `-1e400`) is refused. Precision is no reason to refuse:
+  `0.1` is valid, and a number too small for a double counts as 0.
+  Integers have their own, narrower bound (below).
 - Member names match exactly, case included. A name in another case is
   an unknown member.
 - Unknown members are ignored. This is not leniency: it is how later
@@ -127,6 +142,10 @@ addresses. The test vectors are, for now, in MSFP's
   and the bounds of a body are on the decoded bytes. A carrier may
   forbid content codings on what it signs (MSFP does).
 
+Test cases: `json` (bodies, I-JSON or not) and `integers` (numbers where
+an integer is expected) in
+[vectors/v0/base.json](../../vectors/v0/base.json).
+
 ### 2.3 Case
 
 Everything is case-sensitive and has one case, except where HTTP says
@@ -144,9 +163,10 @@ otherwise (header names):
   `fr-ca` and `fr-CA` count as one tag, but senders write the
   conventional form.
 
-Cases for all of these, valid and not, are in
-[vectors/history/test-draft-strict.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/history/test-draft-strict.json) and
-[vectors/v0/strict.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/strict.json).
+Cases of title keys, valid and not, are each content part's: `localKeys`
+and `tvdbKeys` in [vectors/v0/video.json](../../vectors/v0/video.json), `keys` in
+[vectors/v0/music.json](../../vectors/v0/music.json). Those of language tags are
+section 2.4's.
 
 ### 2.4 Language tags
 
@@ -158,7 +178,7 @@ code, /B (`fre`, `ger`, `chi`) or /T (`fra`, `deu`, `zho`), of a
 language that has an ISO 639-1 code is sent as that code (`fr`, `de`,
 `zh`), a region kept (`fre-CA` is sent `fr-CA`). Test cases:
 `languageCodes` in
-[vectors/v0/strict.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/strict.json).
+[vectors/v0/base.json](../../vectors/v0/base.json).
 
 **A valid tag** is one already in the form a sender sends: the tag these
 rules give for it is itself, unchanged (`fr`, `fr-CA`, `yue`,
@@ -215,7 +235,7 @@ change of the specification.
   DASH role scheme, MusicBrainz), which the document names.
 
 Test cases: `openTokens` and `openMediaTypes` in
-[vectors/v0/strict.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/strict.json).
+[vectors/v0/base.json](../../vectors/v0/base.json).
 
 ## 4. Refusals
 

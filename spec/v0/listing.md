@@ -205,7 +205,8 @@ Language tags, wherever a title or a track carries one, follow
   for the rest of the answer.
 
 Test cases: `titlePages` in
-[vectors/v0/strict.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/strict.json).
+[vectors/v0/listing.json](../../vectors/v0/listing.json), for a carrier
+whose bound for an answer is the file's answerBound.
 
 ### 3.2 Whole list or changes
 
@@ -359,6 +360,11 @@ pass every filter given, in the order and pages of section 3.1.
 - **Extras** pass a filter on their own key: `kind` `extra` lists every
   extra; `under` a film lists that film's.
 
+Test cases: `titleRequests` in
+[vectors/v0/listing.json](../../vectors/v0/listing.json), with the
+titles of its `titleOffer`: requests with and without filters, and
+those refused.
+
 ## 4. Title keys
 
 Titles are named by identifiers from a public source, or, for titles no
@@ -440,7 +446,7 @@ caller keeps of the title follows it, and never reused for another
 title. It may differ per caller.
 
 Test cases: `opaqueKeyParts` in
-[vectors/v0/strict.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/strict.json).
+[vectors/v0/listing.json](../../vectors/v0/listing.json).
 
 ### 4.3 Titles no public source knows: the description
 
@@ -484,8 +490,8 @@ an image this way). Outside what this section and the content parts
 give, metadata beyond keys stays out of `titles`.
 
 Test cases: `localTitles` in
-[vectors/v0/video.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/video.json) and
-[vectors/v0/music.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/music.json).
+[vectors/v0/video.json](../../vectors/v0/video.json) and
+[vectors/v0/music.json](../../vectors/v0/music.json).
 
 ### 4.4 The image of a `local` title: `image`
 
@@ -534,7 +540,7 @@ Answer `200`:
   refusal for asking too often as the carrier says.
 
 Test cases: `localImages` in
-[vectors/v0/strict.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/strict.json).
+[vectors/v0/listing.json](../../vectors/v0/listing.json).
 
 ## 5. Security considerations
 

@@ -116,7 +116,7 @@ value that isn't a token, or a `mediaType` that isn't a media type
 `capabilities` are hints: section 2.8 says how they are read.
 
 Test cases: `requests` in
-[vectors/v0/playback.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/playback.json) (members,
+[vectors/v0/playing.json](../../vectors/v0/playing.json) (members,
 combinations of `purpose` and `delivery`, unknown values), and
 `queueEntries` (an entry's own copy and delivery).
 
@@ -246,8 +246,8 @@ of a day: a replaced download still counts in the day's downloads. Switching the
 the copy is delivered as `file` (it holds every track) or served with
 audio renditions (`audioRenditions` `true` in the answer).
 
-Test cases: `answers` in
-[vectors/v0/playback.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/playback.json).
+Test cases: `answers` and `replaces` in
+[vectors/v0/playing.json](../../vectors/v0/playing.json).
 
 ### 2.4 What the content parts add
 
@@ -294,6 +294,10 @@ means not playable: on `play`, a `500` is read as not playable, though
 With `capabilities` (section 2.8), the source picks only deliveries it
 makes: it never answers `delivery-refused` or `target-refused`, and answers `not-playable`
 only when it can't serve even the baseline.
+
+Test cases: `refusals` in
+[vectors/v0/playing.json](../../vectors/v0/playing.json), each with
+whether the carrier vouches for it.
 
 ### 2.6 Choosing the copy and the tracks
 
@@ -349,7 +353,7 @@ The source doesn't fall back to another copy, track or quality to avoid
 a transcode.
 
 Test cases: `requests` and `deliveries` in
-[vectors/v0/playback.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/playback.json).
+[vectors/v0/playing.json](../../vectors/v0/playing.json).
 
 ### 2.7 Delivery
 
@@ -481,7 +485,7 @@ reads of one viewer session go through its one playback. A caller must
 not share one playback, or its ticket, between viewer sessions.
 
 Test cases: `deliveries`, `baseline` and `restarts` in
-[vectors/v0/playback.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/playback.json).
+[vectors/v0/playing.json](../../vectors/v0/playing.json).
 
 ### 2.8 The capability list
 
@@ -693,7 +697,7 @@ playing. No carrier may forbid positions: `positionMs` and
 `startPositionMs` are the language's.
 
 Test cases: `reports` in
-[vectors/v0/playback.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/playback.json) (`at` bounds).
+[vectors/v0/playing.json](../../vectors/v0/playing.json) (`at` bounds).
 
 ## 4. stop
 
@@ -823,7 +827,7 @@ many, a caller may make.
   `200` to `stop`.
 
 Test cases: `downloads` in
-[vectors/v0/playback.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/playback.json).
+[vectors/v0/playing.json](../../vectors/v0/playing.json).
 
 ## 7. Security considerations
 

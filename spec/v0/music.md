@@ -81,7 +81,7 @@ another form is a different string, and the receiver skips it
 ([listing section 4](listing.md#4-title-keys)).
 
 Test cases: `keys` in
-[vectors/v0/music.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/music.json).
+[vectors/v0/music.json](../../vectors/v0/music.json).
 
 ### 2.1 The `mb` scheme
 
@@ -274,7 +274,7 @@ isn't a string is skipped alone, as is a value of `ids` that isn't a
 string.
 
 Test cases: `titles` in
-[vectors/v0/music.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/music.json), each with what the
+[vectors/v0/music.json](../../vectors/v0/music.json), each with what the
 caller keeps.
 
 ### 3.3 A track's copies
@@ -371,7 +371,7 @@ from the files' tags, to the ReplayGain 2.0 reference (−18 LUFS):
   before proposal 17, are ignored, as any member the table doesn't give.
 
 Test cases: tracks with copies in `titles`, in
-[vectors/v0/music.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/music.json).
+[vectors/v0/music.json](../../vectors/v0/music.json).
 
 ## 4. Pictures
 
@@ -540,7 +540,7 @@ playback's own stream:
   `title`, or one that isn't a string, is refused (`400`). A playback
   without a queue (a film's too) takes only its own `title` there. Test
   cases: `reports` in
-  [vectors/v0/playback.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/playback.json), those
+  [vectors/v0/playing.json](../../vectors/v0/playing.json), those
   named `music:` and those with a `title`.
 - **Past the queue.** Before the last entry ends, the caller
   may send a new `play` for the track after it, with its own `queue`,
@@ -552,7 +552,7 @@ playback's own stream:
   it is a new `play`, as above.
 
 Test cases: `queue` in
-[vectors/v0/music.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/music.json): requests the source refuses or accepts, and answers with what the caller keeps.
+[vectors/v0/music.json](../../vectors/v0/music.json): requests the source refuses or accepts, and answers with what the caller keeps.
 
 ## 6. Lyrics
 
@@ -639,7 +639,7 @@ asks for a copy's lyrics when a viewer wants them, and keeps them while
 the copy's `etag` holds.
 
 Test cases: `lyrics` in
-[vectors/v0/music.json](https://github.com/msfp-io/msfp-spec/blob/main/vectors/v0/music.json), each with what
+[vectors/v0/music.json](../../vectors/v0/music.json), each with what
 the caller keeps.
 
 ## 7. Libraries
