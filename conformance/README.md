@@ -102,7 +102,9 @@ and removes a title), `--operator`, `--no-operator`.
 What the carrier is here, and what it isn't:
 
 - **Plain HTTPS** to the binding's addresses, with the binding's headers
-  on every call (and on media fetches when `fetchHeaders` says so).
+  on every call, never on media fetches: a ticket is a media URL's only
+  credential ([fetching 1](../spec/v0/fetching.md#1-the-urls)), so a
+  product that wants its sign-in there fails the media checks.
   The suite never signs in: the headers carry a ready token.
 - **None of MSFP's rules.** No answer is signed; no request header is
   refused on a fetch (a browser is allowed: no `Origin` or `Sec-Fetch`
@@ -141,7 +143,6 @@ members are errors, so that a typo is caught):
 | `calls.<call>.path` `{id}` | | in `progress` and `stop` only: the playback's `id` from the body, percent-encoded, put in the path; `idInBody` (required then) says whether it stays in the body too. When a check sends a body whose `id` is missing or not of a playback ID's form, the product's `404` counts as its refusal, as a `400` would: its routing answers, not MSFP Media |
 | `streamRoot` | required | the stream root, ending in `/`: media URLs are `<streamRoot><ticket>/<name>` ([fetching 1](../spec/v0/fetching.md#1-the-urls)) |
 | `headers` | optional | header name → value: a string, or `{"env": NAME, "prefix": "Bearer "}` to read the token from the environment (so that it stays out of the file) |
-| `fetchHeaders` | optional | `true`: the headers go on media fetches too; absent: `false` (a ticket is the fetch's credential) |
 | `parts` | optional | the content parts on: `["video"]`, `["music"]`, both; absent: none |
 | `capabilities` | optional | `true`: the carrier takes a capability list ([playing 2.8](../spec/v0/playing.md#28-the-capability-list)); absent: `false`, and CP1 checks it is refused |
 | `limits` | optional | the carrier's limits for this caller, as a caller keeps them ([playing 2.2](../spec/v0/playing.md#22-what-the-source-does)): `streams`, `transcodes`, `bitrateKbps`, `downloads`, `downloadsPerDay`, `downloadKbps`; absent: none stated, and the limit checks (PB10, PB18) are skipped |

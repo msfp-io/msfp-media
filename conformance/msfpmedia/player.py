@@ -43,7 +43,7 @@ PARTS = ("video", "music")
 LIMITS = (("streams", 0, 1000), ("transcodes", 0, 1000), ("bitrateKbps", 0, 10000000), ("downloads", 0, 1000),
           ("downloadsPerDay", 0, 100000), ("downloadKbps", 0, 10000000))
 READ_AT_MOST = 64 * 1024 * 1024     # without answerBound, what the suite reads of an answer (not a bound it checks)
-MEMBERS = ("msfpMediaBinding", "name", "base", "headers", "calls", "streamRoot", "fetchHeaders", "parts",
+MEMBERS = ("msfpMediaBinding", "name", "base", "headers", "calls", "streamRoot", "parts",
            "capabilities", "answerBound", "limits", "limitRefusal")
 
 
@@ -73,7 +73,9 @@ def binding_problems(b):
     out = []
     for k in b:
         if k not in MEMBERS:
-            out.append("%s: not a member of the binding format (a typo?); members: %s" % (k, ", ".join(MEMBERS)))
+            out.append("fetchHeaders: removed; media fetches carry the ticket alone, the only credential a media URL "
+                       "takes (MSFP Media fetching 1)" if k == "fetchHeaders" else
+                       "%s: not a member of the binding format (a typo?); members: %s" % (k, ", ".join(MEMBERS)))
     if b.get("msfpMediaBinding") != FORMAT:
         out.append("msfpMediaBinding: must be %d, the format's version (got %s)" % (
             FORMAT, json.dumps(b.get("msfpMediaBinding")) if "msfpMediaBinding" in b else "nothing"))
@@ -131,9 +133,8 @@ def binding_problems(b):
                 out.append("%s.idInBody: with {id} in the path, say whether the id stays in the body too (true or false)" % w)
         elif "idInBody" in c:
             out.append("%s.idInBody: only with {id} in the path" % w)
-    for k in ("fetchHeaders", "capabilities"):
-        if k in b and not isinstance(b[k], bool):
-            out.append("%s: true or false" % k)
+    if "capabilities" in b and not isinstance(b["capabilities"], bool):
+        out.append("capabilities: true or false")
     parts = b.get("parts", [])
     if not isinstance(parts, list) or any(p not in PARTS for p in parts) or len(set(parts)) != len(parts):
         out.append("parts: the content parts on, an array of %s, each once" % " and ".join(PARTS))
@@ -332,7 +333,7 @@ class PlayerCarrier(Carrier):
             raise ValueError("%s isn't under the stream root %s" % (url, self.root))
         conn = self._conn(url, timeout)
         conn.putrequest(method, self._target(url), skip_accept_encoding=True)
-        for k, v in list(headers) + (self.sign_in if self.b.get("fetchHeaders") else []):
+        for k, v in headers:        # never the sign-in: the ticket is a media URL's only credential (fetching 1)
             conn.putheader(k, v)
         conn.endheaders()
         return conn, conn.getresponse()

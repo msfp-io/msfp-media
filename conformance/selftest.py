@@ -74,6 +74,7 @@ FAULTS = {
 BAD_BINDINGS = [
     ("no version", {"msfpMediaBinding": None}, "msfpMediaBinding"),
     ("a typo", {"stramRoot": "x"}, "stramRoot: not a member"),
+    ("fetchHeaders", {"fetchHeaders": True}, "fetchHeaders: removed"),
     ("a base with a query", {"base": "https://media.example.org/api?x=1"}, "base:"),
     ("a stream root without its /", {"streamRoot": "https://media.example.org/stream"}, "streamRoot:"),
     ("a call that isn't one", {"calls": {"playlist": {"method": "POST", "path": "/p"}}}, "calls.playlist"),
