@@ -281,13 +281,15 @@ class PlayerCarrier(Carrier):
         raw = dumps(body) if isinstance(body, (dict, list)) else body
         if c["method"] == "GET" and raw not in (b"{}", b""):
             raise NotInBinding("skipped: %s is bound to GET, which sends no body" % name)
-        path = c["path"]
+        path, gap = c["path"], False
         if "{id}" in path:
             try:
                 j = body if isinstance(body, dict) else parse_ijson(raw)
             except NotIJSON:
                 j = None
             pid = j.get("id") if isinstance(j, dict) else None
+            # The path's ID missing or not of a playback ID's form: the product's routing may answer 404.
+            gap = not (isinstance(pid, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", pid))
             path = path.replace("{id}", urllib.parse.quote(pid, safe="") if isinstance(pid, str) else "")
             if not c["idInBody"] and isinstance(j, dict) and "id" in j:
                 raw = dumps({k: v for k, v in j.items() if k != "id"})
@@ -311,6 +313,7 @@ class PlayerCarrier(Carrier):
         finally:
             conn.close()
         a = Answer(r.status, hdrs, data[:limit + 1], over=bool(self.bound) and len(data) > self.bound)
+        a.id_gap = gap
         return a
 
     def play(self, body):
@@ -367,6 +370,13 @@ class PlayerCarrier(Carrier):
 
     def carried(self, a):
         return not self.why_not_carried(a)
+
+    def refused_malformed(self, a):
+        """A 400 the product sends; or a 404 when the path's {id} came from
+        a missing or malformed ID: its routing, not MSFP Media, answers."""
+        if getattr(a, "id_gap", False) and a.status == 404:
+            return True
+        return a.status == 400 and self.carried(a)
 
     def seen(self, a):
         self.answers.append(a)

@@ -125,6 +125,12 @@ class Carrier:
     def carried(self, a):
         raise NotImplementedError
 
+    def refused_malformed(self, a):
+        """Whether a is the carrier's refusal of a malformed body: a 400 it
+        carries. A carrier whose path holds the body's ID may also answer
+        404 when that ID is missing or malformed (player mode)."""
+        return a.status == 400 and self.carried(a)
+
     def limits(self):
         return None
 

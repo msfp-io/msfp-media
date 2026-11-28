@@ -487,6 +487,8 @@ class FakeSource:
             j = None
         m = re.fullmatch(r"playback/([^/]*)/(progress|stop)", call)
         if m:       # the playback's id in the path (bindings/fake.json: idInBody false)
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", urllib.parse.unquote(m.group(1))):
+                return self.send(h, 404, NF)    # no such route, as a product's router answers (the suite allows it)
             call = m.group(2)
             if isinstance(j, dict):
                 j = dict(j)
@@ -792,6 +794,8 @@ class FakeSource:
 
     def progress(self, j):
         if self._report_refusal(j) or ("paused" in j and not isinstance(j["paused"], bool)):
+            if "malformed404" in self.faults:
+                return 404, NF              # the fault: every malformed body a 404, its id well formed or not
             return 400, BAD
         p = self.playbacks.get(j["id"])
         if p and not p["live"] and p["purpose"] == "download" and "at" in j and time.time() <= p["played"] + 30 * 86400:

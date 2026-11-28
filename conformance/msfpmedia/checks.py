@@ -1057,7 +1057,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
                             ("another title than the playback's", {"id": j["id"], "title": "movie/tmdb/9999999998"})):
                 a = c.call("progress", b)
                 self.carrier.seen(a)
-                if not (a.status == 400 and self.carrier.carried(a)):
+                if not self.carrier.refused_malformed(a):
                     bad.append("%s: %s" % (name, a.short()))
             a = c.call("progress", {"id": "play_" + "a" * 26})
             try:
@@ -1088,7 +1088,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
                             ("at over 5 minutes ahead", {"id": j["id"], "at": int(time.time()) + 900})):
                 a = c.call("stop", b)
                 self.carrier.seen(a)
-                if not (a.status == 400 and self.carrier.carried(a)):
+                if not self.carrier.refused_malformed(a):
                     bad.append("stop with %s: %s" % (name, a.short()))
             status, _, _ = c.get(j["url"])
             if status != 404:
