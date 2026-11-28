@@ -216,8 +216,10 @@ def audio_matches(track, caps, faults=()):
         seen = True
         if "capaudiolimits" in faults:
             return True
-        if "codecs" in e and track.get("codecs") not in e["codecs"]:
-            continue
+        have = track.get("codecs")
+        lower = isinstance(have, str) and len(have) == 4 and "." not in have and "cap4cc" not in faults
+        if "codecs" in e and have not in e["codecs"] and not (lower and have.lower() in e["codecs"]):
+            continue                # exactly, but a bare 4CC also in lowercase (2.8, video 3.5)
         loose = "capunknown" in faults
         if not loose and ("channels" not in track or any(m in e and f not in track for f, m in (
                 ("sampleRate", "maxSampleRate"), ("bitDepth", "maxBitDepth")))):
@@ -376,7 +378,8 @@ class FakeSource:
             "artist/mb/0a000000-0000-4000-8000-000000000001": {"library": L2, "name": "Simon & Garfunkel"},
         }
         for n, (name, lyr) in enumerate((("Bridge over Troubled Water", None), ("The Boxer", "synced"))):
-            c = {"id": "t_%d" % n, "durationMs": 308000, "mediaType": "audio/flac", "codec": "flac", "size": 2000000 + n,
+            c = {"id": "t_%d" % n, "durationMs": 308000, "mediaType": "audio/flac", "codec": "flac", "codecs": "fLaC",
+                 "size": 2000000 + n,
                  "etag": "tr%d" % n, "sampleRate": 44100, "bitDepth": 16, "channels": 2}
             if lyr:
                 c["lyrics"] = lyr

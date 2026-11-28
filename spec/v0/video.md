@@ -430,7 +430,9 @@ players test a stream against before playing it.
 - **Whatever the container.** On a Matroska or MPEG-TS file, `codecs` is
   the string the stream would have in ISO BMFF.
 - **Compared case-sensitively**, as RFC 6381 says. A consumer may also
-  accept the lowercase form of a 4CC (`opus`, `flac`).
+  accept the lowercase form of a 4CC (`opus`, `flac`); a source matching
+  a capability list must
+  ([playing section 2.8](playing.md#28-the-capability-list)).
 - **`codec` and `codecs` never disagree.** Decisions go by `codecs` when
   it is present.
 - **One place per fact.** The `codecs` string is a standard and is sent

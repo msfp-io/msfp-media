@@ -601,7 +601,10 @@ by field:
     no `threeD`, or the entry lists it.
 - **The audio track** chosen matches an audio entry when the entry's
   `codec` is the track's `codec`, and where the entry has `codecs`, the
-  track's `codecs` is one of them, exactly; its `channels` is within
+  track's `codecs` is one of them, exactly, except that a `codecs` that
+  is a bare four-character code (`Opus`, `fLaC`) also matches its
+  lowercase form (`opus`, `flac`;
+  [video section 3.5](video.md#35-names)); its `channels` is within
   `maxChannels`, its `sampleRate` within `maxSampleRate` and its
   `bitDepth` within `maxBitDepth`. `objects` never stop a match: a track
   whose `objects` the entry doesn't list still plays its base codec.

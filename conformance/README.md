@@ -212,6 +212,8 @@ either method passes, and the detail says so.
 | CP15 | MSFP Media playing 2.8 | Dolby Vision: a stream matches with its profile listed, or, without it, when its `dv.compatibility` isn't 0 and its base matches; with compatibility 0, not |
 | CP16 | MSFP Media playing 2.8, 2.7; MSFP Media music 5 | a track with a list that matches nothing: the baseline, AAC alone; a track's copy outside it (FLAC) never left unchanged |
 | CP17 | MSFP Media playing 2.8 | a copy whose listing leaves out a fact (fps, width, height, refFrames; an audio sampleRate or bitDepth), a list limiting it: neither the file nor a remux; a transcode, or the baseline |
+| CP18 | MSFP Media playing 2.8, 2.7 | a list the streams match, without `files` or `segments`: a remux in MPEG-TS, when the source makes it (every caller plays the baseline's segments) |
+| CP19 | MSFP Media playing 2.8; MSFP Media video 3.5 | an audio `codecs` that is a four-character code (`fLaC`, `Opus`) matches its lowercase form in a list: the file, when the source serves it |
 
 ## The self-test
 

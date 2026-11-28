@@ -12,7 +12,7 @@ checked:
   (400);
 - CP3: values of the right form it doesn't know are hints: ignored,
   matching nothing;
-- CP4 to CP8, CP10 to CP17: what the source picks, in 2.8's order (file,
+- CP4 to CP8, CP10 to CP19: what the source picks, in 2.8's order (file,
   remux, transcode, the baseline), for lists built from the catalog's
   copies: every field matching (the file); no container (remux); an
   audio track no entry matches; nothing at all; the cap below the copy's
@@ -680,6 +680,24 @@ class CapabilityChecks:
                            "%s over %s; MSFP Media playing 2.8 step 2: every caller plays MPEG-TS, the baseline's (2.7), "
                            "so a remux" % (top(cp), pb["method"], pb["protocol"]))
             return "a list without files or segments: remux over hls (MPEG-TS, which every caller plays)"
+        def lowercase_4cc():
+            need()
+            found = [(t["key"], x) for t in self.whole or [] for x in (t.get("copies") or [])
+                     if isinstance(x, dict) and parts_of(x) < 2 and (lambda a: a and isinstance(a.get("codecs"), str)
+                     and re.fullmatch(r"[A-Za-z0-9 -]{4}", a["codecs"]) and a["codecs"] != a["codecs"].lower())(_track_of(x))]
+            if not found:
+                raise Skip("no copy of one file whose audio codecs is a four-character code with a capital (Opus, fLaC)")
+            key, cp = found[0]
+            t = _track_of(cp)
+            caps = device_of(cp, t)
+            caps = _with(caps, "audio", codecs=[t["codecs"].lower()])
+            return "%s, copy %s, its audio %s, the list's %s: %s" % (key, cp["id"], t["codecs"], t["codecs"].lower(),
+                                                                     file_case(caps, "%s listed in lowercase" % t["codecs"],
+                                                                               key, cp))
+        self.check("CP19", "MSFP Media playing 2.8; MSFP Media video 3.5", "an audio codecs that is a four-character "
+                   "code matches its lowercase form in a list (Opus as opus): the file, when the source serves it",
+                   lowercase_4cc)
+
         self.check("CP18", "MSFP Media playing 2.8, 2.7", "a list the streams match, without files or segments: a remux in "
                    "MPEG-TS, when the source makes it (every caller plays the baseline's segments)", ts_without_segments)
 
