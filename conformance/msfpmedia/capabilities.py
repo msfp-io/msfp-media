@@ -348,6 +348,8 @@ class CapabilityChecks:
                      ("video maxBitDepth 17", {"video": [dict(H, maxBitDepth=17)]}),
                      ("maxFps not a fraction", {"video": [dict(H, maxFps="24")]}),
                      ("17 transfers", {"video": [dict(H, transfers=[1] * 17)]}),                         # "at most 16"
+                     ("a transfer of 256", {"video": [dict(H, transfers=[256])]}),                       # "each 0 to 255"
+                     ("a transfer of -1", {"video": [dict(H, transfers=[-1])]}),
                      ("9 hdr tokens", {"video": [dict(V, hdr=["hdr10plus"] * 9)]}),                     # "at most 8"
                      ("9 threeD layouts", {"video": [dict(H, threeD=["sbs"] * 9)]}),                     # "at most 8"
                      ("dv 128", {"video": [dict(V, dv=[128])]}),                                         # "0 to 127"

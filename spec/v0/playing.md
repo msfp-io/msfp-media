@@ -541,7 +541,7 @@ Video entry: one codec, and how far the device plays it.
 | `maxWidth`, `maxHeight` | integer, optional | the largest picture, in pixels, 1 to 100,000; absent: no bound |
 | `maxFps` | string, optional | the highest frame rate, `"<num>/<den>"` as a stream's `fps`; absent: no bound |
 | `maxBitDepth` | integer, optional | 1 to 16; absent: 8 |
-| `transfers` | array of integer, optional | the H.273 transfer characteristics it shows, as a stream's `colour.transfer` (1, 14, 15, 16, 18…), at most 16; absent: standard range only (1, 6, 14, 15) |
+| `transfers` | array of integer, optional | the H.273 transfer characteristics it shows, as a stream's `colour.transfer` (1, 14, 15, 16, 18…), each 0 to 255; at most 16; absent: standard range only (1, 6, 14, 15) |
 | `hdr` | array of string, optional | the `hdr` tokens it shows (`hdr10plus`), kept when the source converts the stream; never stops a match; at most 8 |
 | `dv` | array of integer, optional | the Dolby Vision profiles it decodes, 0 to 127 (`[5, 8]`); at most 16; absent: none |
 | `interlaced` | boolean, optional | `true`: it plays an interlaced picture; absent: it doesn't |
