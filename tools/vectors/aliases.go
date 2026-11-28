@@ -89,6 +89,7 @@ var playbackPickCopy = rules.PickCopy
 var playbackPickAudio = rules.PickAudio
 var playbackVideoWithin = rules.VideoWithin
 var playbackAudioWithin = rules.AudioWithin
+var playbackOverCap = rules.OverCap
 var playbackQueueEntry = rules.QueueEntry
 
 type playbackSubtitle = rules.Subtitle

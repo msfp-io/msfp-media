@@ -105,8 +105,11 @@ func verifyPlaying(read func(string) []byte) []error {
 				if b := s.Baseline; b != nil {
 					cp := playbackPickCopy(copies, v)
 					a, _ := playbackPickAudio(cp, s.AudioTrack)
-					if (b.Audio == "copy") != playbackAudioWithin(a) || (cp.Video != nil) != (b.Video != "") || cp.Video != nil && (b.Video == "copy") != playbackVideoWithin(*cp.Video) {
-						bad("%s: the baseline leaves unchanged what isn't within it, or converts what is", where)
+					// Above the cap, the video (the audio, with no video) is converted too.
+					over := playbackOverCap(s.Purpose, s.BitrateCapKbps, cp.Size, cp.DurationMs)
+					keepA := playbackAudioWithin(a) && (cp.Video != nil || !over)
+					if (b.Audio == "copy") != keepA || (cp.Video != nil) != (b.Video != "") || cp.Video != nil && (b.Video == "copy") != (playbackVideoWithin(*cp.Video) && !over) {
+						bad("%s: the baseline leaves unchanged what isn't within it or the cap, or converts what is", where)
 					}
 					if (b.Method == "remux") != (s.Transcodes == "") {
 						bad("%s: a baseline remux takes a transcode, or a conversion none", where)

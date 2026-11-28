@@ -376,6 +376,9 @@ func playbackBaselineCases() []pbIn {
 		of("AV1 and Opus: both converted", pbTestKey, "Av1"),
 		of("an extra with no video, a theme song of AAC-LC: audio only, left unchanged", pbThemeKey, ""),
 		music,
+		of("within the baseline, at a cap equal to its overall rate (3,000 kbit/s): left unchanged, a remux", pbFilmKey, "Lw3pX9cJ", `"maxBitrateKbps":3000`),
+		of("within the baseline, above the cap (3,000 kbit/s, a cap of 2,999): the cap wins, the picture converted, the audio left unchanged", pbFilmKey, "Lw3pX9cJ", `"maxBitrateKbps":2999`),
+		of("a theme song of AAC-LC above the cap (256 kbit/s, a cap of 128): no video, the audio converted", pbThemeKey, "", `"maxBitrateKbps":128`),
 		of("a track of FLAC: converted to AAC, audio only", pbTrackKeyA, ""),
 	}
 }

@@ -461,6 +461,13 @@ func playbackAVCWithin(codecs string) bool {
 	return (profile == 66 || profile == 77 || profile == 100) && level >= 10 && level <= 41
 }
 
+// playbackOverCap says whether a play's copy is above the cap of section
+// 2.2, step 6: its overall rate, size × 8 / durationMs kbit/s, above a
+// non-zero cap (a play only; a download has no bitrate cap).
+func playbackOverCap(purpose string, capKbps, size, durationMs int64) bool {
+	return purpose == "play" && capKbps > 0 && durationMs > 0 && size*8 > capKbps*durationMs
+}
+
 // playbackVideoWithin: the baseline's picture (section 2.7): H.264 up to
 // High and level 4.1, 8-bit 4:2:0, progressive, SDR in BT.709 (H.273
 // primaries, transfer and matrix 1). A fact the copy doesn't state isn't
@@ -868,15 +875,17 @@ func playbackStart(ctx playbackContext, lim playbackLimits, use playbackUse, o m
 		needsTranscode = !(videoCopy && audioCopy)
 	}
 	// Without delivery, the baseline: a stream already within it is left
-	// unchanged.
+	// unchanged, unless the copy's overall rate is above the cap: then the
+	// video (the audio, for a copy with no video) is converted (section 2.7).
 	if s.Delivery == "" {
+		over := playbackOverCap(s.Purpose, s.BitrateCapKbps, c.Size, c.DurationMs)
 		b := &playbackBaselineOf{Audio: playbackBaselineAudio, Method: "remux"}
-		if playbackAudioWithin(audio) {
+		if playbackAudioWithin(audio) && (hasVideo || !over) {
 			b.Audio = playbackCopyStep
 		}
 		if hasVideo {
 			b.Video = playbackBaselineVideo
-			if playbackVideoWithin(*c.Video) {
+			if playbackVideoWithin(*c.Video) && !over {
 				b.Video = playbackCopyStep
 			}
 		}

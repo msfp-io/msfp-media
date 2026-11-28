@@ -202,7 +202,7 @@ either method passes, and the detail says so.
 | CP5 | MSFP Media playing 2.8 | the streams match, no container, a segment format listed: `remux`, when the source makes it |
 | CP6 | MSFP Media playing 2.8 | the audio track matches no entry: neither the file nor a remux; a transcode to the list's codecs, or the baseline |
 | CP7 | MSFP Media playing 2.8, 2.7 | a list that matches nothing (`{}`): the baseline |
-| CP8 | MSFP Media playing 2.8, 2.2 | `maxBitrateKbps` below the copy's overall rate: neither the file nor a remux; a transcode to the list's codecs, or the baseline |
+| CP8 | MSFP Media playing 2.8, 2.2 | `maxBitrateKbps` below the copy's overall rate: neither the file nor a remux; a transcode to the list's codecs, or the baseline, within the cap (the cap wins over a match) |
 | CP9 | MSFP Media playing 2.3, 2.5 | every answer to a list: `protocol` `file` exactly with `method` `direct`; never `delivery-refused` or `target-refused` |
 | CP10 | MSFP Media playing 2.8 | a video entry whose `maxHeight`, `maxWidth`, `maxFps`, `maxBitDepth`, or `codecs` level or profile is below the copy's: neither the file nor a remux |
 | CP11 | MSFP Media playing 2.8 | an audio entry whose `maxChannels`, `maxSampleRate` or `codecs` doesn't reach the track's: neither the file nor a remux |

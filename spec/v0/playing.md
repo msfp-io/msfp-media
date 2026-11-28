@@ -376,7 +376,10 @@ serves what every caller must be able to play, in complete HLS:
 - for a copy with no `video` (a track, or an extra such as a theme
   song): the same AAC, audio only.
 
-It may leave a stream unchanged only when it is already within that; it
+It may leave a stream unchanged only when it is already within that,
+and only when the copy's overall rate, `size` × 8 / `durationMs`, is
+within the cap of section 2.2, step 6; above the cap, it converts the
+video stream (the audio, for a copy with no video) within the cap. It
 never serves the file without `delivery` or `capabilities`.
 
 **A copy made of several parts** (section 1) is never delivered as
@@ -608,14 +611,17 @@ order:
    track both match, one of `segments` can carry them, and the copy's
    overall rate is within the cap;
 3. `transcode` (`method` `transcode`), in one of `segments`: each
-   stream that matches is kept unchanged (`copy`); each that doesn't is
+   stream that matches is kept unchanged (`copy`), except that when the
+   copy's overall rate is above the cap, the video stream (the audio,
+   for a copy with no video) is converted even when it matches, within
+   the cap: the cap wins over a match; each stream that doesn't match is
    converted to a codec of the list the source encodes, within that
    entry's limits, the cap of step 6, and the targets of section 2.7
    (a height of its steps, never scaled up; `range` `keep` only when
    the entry's `transfers` hold the copy's; at most the entry's
    `maxChannels`, as 2, 6 or 8);
 4. the baseline (section 2.7), which every caller plays, whatever its
-   list.
+   list, within the cap as section 2.7 says.
 
 A `transcode` counts against the limits as section 2.6 says; when none
 is free, the source answers as section 2.6 does (`503`), and doesn't

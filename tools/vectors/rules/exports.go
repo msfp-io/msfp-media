@@ -87,6 +87,7 @@ var PickCopy = playbackPickCopy
 var PickAudio = playbackPickAudio
 var VideoWithin = playbackVideoWithin
 var AudioWithin = playbackAudioWithin
+var OverCap = playbackOverCap
 var QueueEntry = playbackQueueEntry
 
 type Subtitle = playbackSubtitle

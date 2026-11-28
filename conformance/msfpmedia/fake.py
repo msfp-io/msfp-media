@@ -240,12 +240,14 @@ def pick(caps, cp, track, cap, faults=()):
         # Step 3: each stream that matches kept; each that doesn't converted to a codec of the list it encodes.
         codecs = []
         if cp.get("video"):
-            vc = cp["video"].get("codecs") if vok else _target(caps.get("video"), faults)
+            # Above the cap the video is converted even when it matches (2.8 step 3: the cap wins).
+            vc = cp["video"].get("codecs") if vok and within else _target(caps.get("video"), faults)
             if vc is None:
                 return "baseline", None, None
             codecs.append(vc)
         if track:
-            ac = (track.get("codecs") or track.get("codec")) if aok else _target(caps.get("audio"), faults)
+            keep = aok and (within or cp.get("video"))     # a copy with no video: its audio converted above the cap
+            ac = (track.get("codecs") or track.get("codec")) if keep else _target(caps.get("audio"), faults)
             if ac is None:
                 return "baseline", None, None
             if not aok and "captranscode" in faults:
@@ -594,11 +596,13 @@ class FakeSource:
         return track is None or (track.get("codec") == "aac" and track.get("codecs") == "mp4a.40.2"
                                  and 1 <= track.get("channels", 0) <= 2 and 1 <= track.get("sampleRate", 0) <= 48000)
 
-    def _baseline(self, cp, audio):
-        """The baseline's method (2.7): left unchanged only within it."""
+    def _baseline(self, cp, audio, cap=0):
+        """The baseline's method (2.7): left unchanged only within it, and
+        within the cap."""
         if "musicbaseline" in self.faults and not cp.get("video"):
             return "remux"                  # the fault: a track's FLAC left as it is
-        return "remux" if self._within(cp, audio) else "transcode"
+        under = not cap or cp["size"] * 8 / cp["durationMs"] <= cap or "baselinecap" in self.faults
+        return "remux" if self._within(cp, audio) and under else "transcode"
 
     @staticmethod
     def _default_audio(cp, asked):
@@ -670,13 +674,13 @@ class FakeSource:
                 got = "baseline"            # only with the fault capsloose: a list out of its forms, read anyway
             method = {"file": "direct", "remux": "remux", "transcode": "transcode"}.get(got)
             if method is None:
-                method = self._baseline(cp, audio)
+                method = self._baseline(cp, audio, cap)
             if "capmethod" in self.faults and method == "direct":
                 method = "remux"            # the file matches, a remux served
             if "capbaseline" in self.faults and not j["capabilities"]:
                 method = "direct"           # nothing matches, the file served
         else:
-            method = self._baseline(cp, audio)
+            method = self._baseline(cp, audio, cap)
         takes = method == "transcode" and not (tr.get("videoCodec") == "copy" and tr.get("audioCodec") == "copy")
         if purpose == "play" and takes and \
                 sum(1 for p in mine if p.get("takes") and p["purpose"] == "play") >= lim["transcodes"]:

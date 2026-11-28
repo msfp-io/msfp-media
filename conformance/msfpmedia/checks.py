@@ -942,10 +942,43 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 self.stop(a.json)
             out = [one(st["pb"])]
             if a.status == 503 and self.carrier.carried(a) and a.problem_type() == "server-busy":
-                return "%s (a second play: 503 server-busy, PB3's transcode still live)" % out[0]
-            self.carrier.expect(a, 200)
-            out.append(one(a.json))
+                out.append("a second play: 503 server-busy, PB3's transcode still live")
+            else:
+                self.carrier.expect(a, 200)
+                out.append(one(a.json))
+            out.append(capped())
             return "; ".join(out)
+
+        def capped():
+            # The cap wins (MSFP Media playing 2.7): a copy above it is
+            # never left unchanged, even within the baseline.
+            # A copy and a track within the baseline, so that the cap alone decides.
+            video = bool(video_key(st["key"]))
+            within = [(cp, aid) for cp in self.copies_of(st["key"]) or []
+                      if is_int(cp.get("size")) and is_int(cp.get("durationMs")) and cp["durationMs"] > 0
+                      and cp["size"] * 8 // cp["durationMs"] >= 2
+                      for aid in ([t.get("id") for t in cp.get("audioTracks") or [] if isinstance(t, dict)] or [None])
+                      if not any(baseline_facts(cp, aid, video))]
+            if not within:
+                return "the cap not tried (no copy of this title, with its overall rate, known to be within the baseline)"
+            cp, aid = within[0]
+            rate = cp["size"] * 8 // cp["durationMs"]
+            cap = rate // 2
+            body = {"title": st["key"], "versionId": cp["id"], "startPositionMs": 0, "maxBitrateKbps": cap}
+            if aid:
+                body["audioTrack"] = aid
+            a = self.play(body)
+            if a.status == 200 and isinstance(a.json, dict):
+                self.stop(a.json)
+            if a.status == 503 and self.carrier.carried(a) and a.problem_type() == "server-busy":
+                return "maxBitrateKbps %d below the copy's %d kbit/s: 503 server-busy (a transcode, busy)" % (cap, rate)
+            self.carrier.expect(a, 200)
+            m = a.json.get("method")
+            if a.json.get("protocol") != "hls" or m != "transcode":
+                raise Fail("without delivery, maxBitrateKbps %d below the copy's overall rate %d kbit/s: %s over %s; "
+                           "the baseline is left unchanged only within the cap (MSFP Media playing 2.7, 2.2 step 6): "
+                           "a transcode" % (cap, rate, m, a.json.get("protocol")))
+            return "maxBitrateKbps %d below the copy's %d kbit/s: transcode over hls" % (cap, rate)
 
         def one(j):
             if j.get("protocol") != "hls":
@@ -962,8 +995,8 @@ class MediaChecks(StreamChecks, RevisionChecks):
                                          else "the listing leaves out %s: can't tell whether the copy is within the "
                                               "baseline, either method allowed" % ", ".join(unknown) if unknown
                                          else "the copy is within the baseline")
-        self.check("PB4", "MSFP Media playing 2.6, 2.7; MSFP Media video 5.1; MSFP Media music 5", "play without delivery: the baseline, complete HLS, "
-                   "its picture defined (left as it is only when already within it)", nothing_said)
+        self.check("PB4", "MSFP Media playing 2.6, 2.7, 2.2; MSFP Media video 5.1; MSFP Media music 5", "play without delivery: the baseline, complete HLS, "
+                   "its picture defined (left as it is only when already within it, and within the cap)", nothing_said)
 
         def interval():
             raw = st.get("raw") if isinstance(st.get("raw"), dict) else {}

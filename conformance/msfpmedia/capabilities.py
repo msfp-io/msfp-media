@@ -218,12 +218,15 @@ class CapabilityChecks:
                 return True
             return False
 
-        def baseline_rule(pb, why, key=None, cp=None):
+        def baseline_rule(pb, why, key=None, cp=None, over=None):
             """What the baseline allows (MSFP Media playing 2.7): HLS, left
-            unchanged only within it; a fact the listing leaves out can't be
+            unchanged only within it and within the cap (over: the cap the
+            copy's rate is above); a fact the listing leaves out can't be
             judged (either method passes)."""
             key, cp = key or st["key"], cp or st["copy"]
             out, unknown = baseline_facts(cp, pb.get("audioTrack"), bool(video_key(key)))
+            if over:
+                out = out + ["its overall rate above the cap of %d kbit/s" % over]
             if pb["protocol"] != "hls":
                 raise Fail("%s: %s over %s; the baseline is complete HLS (MSFP Media playing 2.7, 2.8 step 4)" % (
                     why, pb["method"], pb["protocol"]))
@@ -248,15 +251,16 @@ class CapabilityChecks:
                 raise Fail(why)
             return "transcode over hls, CODECS %s" % ",".join(codecs)
 
-        def neither(pb, why, key=None, cp=None):
+        def neither(pb, why, key=None, cp=None, over=None):
             """Neither the file nor a remux (but a remux that is the
-            baseline): a transcode to the list's codecs, or the baseline."""
+            baseline, within the cap): a transcode to the list's codecs, or
+            the baseline."""
             if pb["method"] == "direct":
                 raise Fail("%s: direct over %s; MSFP Media playing 2.8: the file matches only when every field does" % (
                     why, pb["protocol"]))
             if pb["method"] == "transcode":
                 return transcoded(pb)
-            return baseline_rule(pb, why, key, cp)
+            return baseline_rule(pb, why, key, cp, over)
 
         def file_case(caps, why, key=None, cp=None, explicit=None):
             """A list the file should match: the file when the source serves
@@ -466,9 +470,9 @@ class CapabilityChecks:
             caps = device_of(cp, st["track"])
             caps["segments"] = [top(cp) + "/mp4"]
             pb = picked(caps, maxBitrateKbps=cap)
-            return "the cap %d kbit/s below the copy's %d: %s" % (cap, rate, neither(pb, "the cap below the copy's rate"))
+            return "the cap %d kbit/s below the copy's %d: %s" % (cap, rate, neither(pb, "the cap below the copy's rate", over=cap))
         self.check("CP8", "MSFP Media playing 2.8, 2.2", "a capability list with maxBitrateKbps below the copy's overall "
-                   "rate: neither the file nor a remux; a transcode to the list's codecs, or the baseline", capped)
+                   "rate: neither the file nor a remux; a transcode to the list's codecs, or the baseline within the cap", capped)
 
         def video_limits():
             need()
