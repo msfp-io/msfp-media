@@ -11,9 +11,8 @@ previews ([video](../spec/v0/video.md)), and tracks, queues and lyrics
 ([music](../spec/v0/music.md)).
 
 MSFP Media has no transport of its own: a carrier brings each call to
-the source and decides who may call. So nothing here runs on its own
-against a server. A carrier's suite runs these checks through an
-adapter of its own:
+the source and decides who may call. So the checks reach a server only
+through a carrier's adapter, and there are two:
 
 - **MSFP**: [msfp-spec's conformance suite](https://github.com/msfp-io/msfp-spec/tree/main/conformance)
   pairs with a server as a peer and runs these checks through its
