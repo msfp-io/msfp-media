@@ -79,9 +79,9 @@ def baseline_facts(cp, audio_id, video):
     lists. The baseline: H.264 at most High and level 4.1, 8-bit,
     progressive, H.273 1/1/1; AAC-LC, at most 2 channels and 48 kHz; for a
     copy with no video (an extra's theme song, a track), AAC alone.
-    Absent bitDepth reads 8 and absent colour.transfer 1, as playing 2.8
-    reads them; another fact absent (codecs, primaries, matrix, channels,
-    sampleRate) has no default: the suite can't tell, and doesn't fail."""
+    A fact the listing leaves out (codecs, bitDepth, primaries, transfer,
+    matrix, channels, sampleRate) isn't known to be within: the stream is
+    converted (2.7), so a stream left unchanged with one fails."""
     why, unknown = [], []
     v = cp.get("video") if isinstance(cp.get("video"), dict) else None
     if video and v:
@@ -93,8 +93,8 @@ def baseline_facts(cp, audio_id, video):
         elif any(f in col and col[f] != 1 for f in ("primaries", "matrix")) or col.get("transfer", 1) != 1:
             why.append("video colour %s, not BT.709 (1/1/1)" % dumps(col).decode())
         else:
-            unknown += ["video %s" % f for f in ("codecs",) if not v.get("codecs")]
-            unknown += ["colour.%s" % f for f in ("primaries", "matrix") if f not in col]
+            unknown += ["video %s" % f for f in ("codecs", "bitDepth") if not v.get(f)]
+            unknown += ["colour.%s" % f for f in ("primaries", "transfer", "matrix") if f not in col]
     tracks = [t for t in cp.get("audioTracks") or [] if isinstance(t, dict)]
     t = next((x for x in tracks if x.get("id") == audio_id), None) or next(
         (x for x in tracks if x.get("default") is True), tracks[0] if tracks else None)
@@ -991,9 +991,12 @@ class MediaChecks(StreamChecks, RevisionChecks):
                            "already within the baseline, H.264 High 4.1 8-bit SDR BT.709 and AAC-LC stereo 48 kHz; a "
                            "transcode otherwise)" % (j.get("method"), why))
             unknown = [] if why else baseline_facts(cp, j.get("audioTrack"), bool(video_key(st["key"])))[1]
+            if j.get("method") != "transcode" and unknown:
+                raise Fail("without delivery, method %s of a copy whose listing leaves out %s (MSFP Media playing 2.7: a "
+                           "fact the listing leaves out isn't known to be within; that stream is converted)" % (
+                               j.get("method"), ", ".join(unknown)))
             return "%s over hls (%s)" % (j.get("method"), "the copy is outside the baseline: %s" % why if why
-                                         else "the listing leaves out %s: can't tell whether the copy is within the "
-                                              "baseline, either method allowed" % ", ".join(unknown) if unknown
+                                         else "the listing leaves out %s: converted" % ", ".join(unknown) if unknown
                                          else "the copy is within the baseline")
         self.check("PB4", "MSFP Media playing 2.6, 2.7, 2.2; MSFP Media video 5.1; MSFP Media music 5", "play without delivery: the baseline, complete HLS, "
                    "its picture defined (left as it is only when already within it, and within the cap)", nothing_said)

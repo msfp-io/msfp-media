@@ -61,6 +61,7 @@ FAULTS = {
     "captranscode": ["CP6"],        # a stream converted to a codec the list doesn't name (MSFP Media playing 2.8 step 3)
     "musicbaseline": ["CP16"],      # a track's FLAC left unchanged as the baseline (MSFP Media playing 2.7, music 5)
     "baselinecap": ["PB4"],         # the baseline left unchanged above the cap (MSFP Media playing 2.7)
+    "capunknown": ["CP17"],         # a fact the listing leaves out matched to a limit on it (MSFP Media playing 2.8)
     "capbaseline": ["CP7"],         # an empty capability list answered with the file (MSFP Media playing 2.8, 2.7)
     "progress": ["PB5"],            # progress of a playback that isn't live answered 200 (MSFP Media playing 5)
     "query": ["M4"],                # a media URL served with a query string (MSFP Media fetching 2)

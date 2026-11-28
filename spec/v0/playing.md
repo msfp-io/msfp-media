@@ -379,7 +379,10 @@ serves what every caller must be able to play, in complete HLS:
 It may leave a stream unchanged only when it is already within that,
 and only when the copy's overall rate, `size` × 8 / `durationMs`, is
 within the cap of section 2.2, step 6; above the cap, it converts the
-video stream (the audio, for a copy with no video) within the cap. It
+video stream (the audio, for a copy with no video) within the cap. A
+fact the listing leaves out (a `codecs`, a `bitDepth`, a colour's
+`primaries`, `transfer` or `matrix`, a track's `channels` or
+`sampleRate`) isn't known to be within: that stream is converted. It
 never serves the file without `delivery` or `capabilities`.
 
 **A copy made of several parts** (section 1) is never delivered as
@@ -595,6 +598,16 @@ by field:
   `maxChannels`, its `sampleRate` within `maxSampleRate` and its
   `bitDepth` within `maxBitDepth`. `objects` never stop a match: a track
   whose `objects` the entry doesn't list still plays its base codec.
+- **A fact the listing leaves out** ([video section 3.3](video.md#33-streams-and-tracks)
+  makes most optional) never matches a limit on it: a stream without
+  `width`, `height`, `fps` or `refFrames` matches no entry with
+  `maxWidth`, `maxHeight`, `maxFps` or `maxRefFrames`, and a track
+  without `sampleRate` or `bitDepth` none with `maxSampleRate` or
+  `maxBitDepth`; a track without `channels` matches no entry, since
+  `maxChannels` always applies (2 when absent). Such a stream is
+  converted, as the baseline converts what it doesn't know to be within
+  it. Only `bitDepth` (8) and `colour.transfer` (1) read a default
+  here.
 - **The file** matches when the copy is one file (no `parts`), its
   `mediaType` is one of `files` (for the pairs the registry lists,
   `audio/<sub>` and `video/<sub>` count as the same container,

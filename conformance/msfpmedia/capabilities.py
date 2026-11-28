@@ -12,7 +12,7 @@ checked:
   (400);
 - CP3: values of the right form it doesn't know are hints: ignored,
   matching nothing;
-- CP4 to CP8, CP10 to CP16: what the source picks, in 2.8's order (file,
+- CP4 to CP8, CP10 to CP17: what the source picks, in 2.8's order (file,
   remux, transcode, the baseline), for lists built from the catalog's
   copies: every field matching (the file); no container (remux); an
   audio track no entry matches; nothing at all; the cap below the copy's
@@ -70,7 +70,16 @@ def _track_of(cp, tid=None):
 def device_of(cp, track):
     """A capability list that every field of the copy and its audio track
     matches (MSFP Media playing 2.8): its container as a file, its video
-    stream's codec and limits exactly, its audio track's."""
+    stream's codec and limits exactly, its audio track's. Skip when the
+    listing leaves out what no list can match: a track's channels
+    (maxChannels always applies), or the codecs its codec requires."""
+    _, Skip = _x()
+    v = cp.get("video") if isinstance(cp.get("video"), dict) else None
+    if track and not is_int(track.get("channels")):
+        raise Skip("the listing leaves out the audio's channels: no list matches it (MSFP Media playing 2.8)")
+    for s in [x for x in (v, track) if x]:
+        if s.get("codec") in ("h264", "hevc", "av1", "vp9", "aac", "dts") and not isinstance(s.get("codecs"), str):
+            raise Skip("the listing leaves out the %s codecs: no list matches it (MSFP Media playing 2.8)" % s.get("codec"))
     caps = {}
     if isinstance(cp.get("mediaType"), str):
         caps["files"] = [cp["mediaType"]]
@@ -221,8 +230,8 @@ class CapabilityChecks:
         def baseline_rule(pb, why, key=None, cp=None, over=None):
             """What the baseline allows (MSFP Media playing 2.7): HLS, left
             unchanged only within it and within the cap (over: the cap the
-            copy's rate is above); a fact the listing leaves out can't be
-            judged (either method passes)."""
+            copy's rate is above); a fact the listing leaves out isn't known
+            to be within (a transcode then)."""
             key, cp = key or st["key"], cp or st["copy"]
             out, unknown = baseline_facts(cp, pb.get("audioTrack"), bool(video_key(key)))
             if over:
@@ -236,8 +245,8 @@ class CapabilityChecks:
             if out:
                 return "%s over hls (the copy outside the baseline)" % pb["method"]
             if unknown and pb["method"] != "transcode":
-                return "%s over hls (the listing leaves out %s: can't tell whether the copy is within the baseline, " \
-                       "either method allowed)" % (pb["method"], ", ".join(unknown))
+                raise Fail("%s: method %s of a copy whose listing leaves out %s; MSFP Media playing 2.7: a fact left out "
+                           "isn't known to be within, that stream converted" % (why, pb["method"], ", ".join(unknown)))
             return "%s over hls (the copy within it)" % pb["method"]
 
         def transcoded(pb):
@@ -616,6 +625,37 @@ class CapabilityChecks:
                                                                                        cp))
         self.check("CP16", "MSFP Media playing 2.8, 2.7; MSFP Media music 5", "a track with a list that matches nothing: "
                    "the baseline, AAC alone (a track's copy outside it is never left unchanged)", track_baseline)
+
+        # Limits on facts a listing leaves out, each with a value any stream would be within.
+        UNKNOWN_V = (("width", "maxWidth", 100000), ("height", "maxHeight", 100000), ("fps", "maxFps", "1000/1"),
+                     ("refFrames", "maxRefFrames", 16))
+        UNKNOWN_A = (("sampleRate", "maxSampleRate", 768000), ("bitDepth", "maxBitDepth", 32))
+
+        def left_out(cp):
+            v = cp.get("video") if isinstance(cp.get("video"), dict) else {}
+            t = _track_of(cp) or {}
+            return ([(f, m, x) for f, m, x in UNKNOWN_V if v and f not in v and (f != "refFrames" or v.get("codec") == "h264")],
+                    [(f, m, x) for f, m, x in UNKNOWN_A if t and f not in t])
+
+        def unknown_facts():
+            need()
+            found = playable_copies(lambda x: parts_of(x) < 2 and any(left_out(x)))
+            if not found:
+                raise Skip("no copy of one file whose listing leaves out a fact a list can limit")
+            key, cp = found[0]
+            vs, aus = left_out(cp)
+            caps = device_of(cp, _track_of(cp))
+            for f, m, x in vs:
+                caps = _with(caps, "video", **{m: x})
+            for f, m, x in aus:
+                caps = _with(caps, "audio", **{m: x})
+            caps["segments"] = [top(cp) + "/mp4"]
+            missing = ", ".join([f for f, _, _ in vs] + ["audio " + f for f, _, _ in aus])
+            pb = picked(caps, key, cp)
+            return "%s, copy %s, its listing without %s, a list limiting them: %s" % (key, cp["id"], missing, neither(
+                pb, "copy %s without %s, a list limiting them" % (cp["id"], missing), key, cp))
+        self.check("CP17", "MSFP Media playing 2.8", "a fact the listing leaves out never matches a limit on it: neither "
+                   "the file nor a remux; a transcode, or the baseline", unknown_facts)
 
         def all_answers():
             need()

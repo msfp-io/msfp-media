@@ -88,6 +88,15 @@ def _ints(lo, hi):
     return each
 
 
+def _sparse(c):
+    """A copy whose listing leaves out facts video 3.3 makes optional (its
+    video's fps, its tracks' sampleRate): no list limiting them matches it."""
+    c["video"].pop("fps", None)
+    for t in c["audioTracks"]:
+        t.pop("sampleRate", None)
+    return c
+
+
 def read_capabilities(o, faults=()):
     """Raises CapsRefused for a list out of 2.8's forms; unknown members
     and unknown values of the right form pass (hints)."""
@@ -163,6 +172,11 @@ def video_matches(cp, caps, faults=()):
             continue
         if v.get("codec") in ("h264", "hevc", "av1", "vp9") and not v.get("codecs"):
             continue
+        # A fact the listing leaves out never matches a limit on it (2.8); with the fault capunknown, it does.
+        loose = "capunknown" in faults
+        if any(m in e and f not in v and not loose for f, m in (("width", "maxWidth"), ("height", "maxHeight"),
+                                                               ("fps", "maxFps"), ("refFrames", "maxRefFrames"))):
+            continue
         if v.get("width", 0) > e.get("maxWidth", 10 ** 6) or v.get("height", 0) > e.get("maxHeight", 10 ** 6):
             continue
         if "maxFps" in e and "fps" in v and Fraction(v["fps"]) > Fraction(e["maxFps"]):
@@ -196,6 +210,10 @@ def audio_matches(track, caps, faults=()):
             return True
         if "codecs" in e and track.get("codecs") not in e["codecs"]:
             continue
+        loose = "capunknown" in faults
+        if not loose and ("channels" not in track or any(m in e and f not in track for f, m in (
+                ("sampleRate", "maxSampleRate"), ("bitDepth", "maxBitDepth")))):
+            continue                # a fact the listing leaves out matches no limit on it (2.8)
         if track.get("channels", 2) > e.get("maxChannels", 2) or track.get("sampleRate", 0) > e.get("maxSampleRate", 10 ** 6) \
                 or track.get("bitDepth", 0) > e.get("maxBitDepth", 64):
             continue
@@ -330,7 +348,7 @@ class FakeSource:
             "movie/tmdb/603": {"library": L0, "copies": [copy("v_Mx1", 1080, "f603")]},
             "movie/tmdb/27205": {"library": L0, "copies": [dv_copy("d_8", 8, 1, "dv8"), dv_copy("d_5", 5, 0, "dv5")]},
             "movie/local/q3Zp0Lw8": {"library": L0, "name": "Summer 2019", "year": 2019, "image": True,
-                                     "copies": [copy("h_1", 720, "loc1", duration=600000)]},
+                                     "copies": [_sparse(copy("h_1", 720, "loc1", duration=600000))]},
             "series/tmdb/1399": {"library": L1},
             "series/tmdb/1399/s1": {"library": L1},
             "series/tmdb/1399/e63056": {"library": L1, "place": {"season": 1, "episode": 1}, "ids": {"tvdb": "3254641"},
