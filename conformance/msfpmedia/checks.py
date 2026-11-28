@@ -1030,7 +1030,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
         self.check("PB27", "MSFP Media playing 2.2, base 4", "play of a title the server no longer holds: 404 gone", gone,
                    level="SHOULD")
 
-        self.media_checks(st["pb"], st["key"], "M")
+        self.media_checks(dict(st["pb"], baseline=True), st["key"], "M")    # PB3's play: no delivery, the baseline
 
         def progress():
             j = st["pb"]

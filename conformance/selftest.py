@@ -62,7 +62,9 @@ FAULTS = {
     "musicbaseline": ["CP16"],      # a track's FLAC left unchanged as the baseline (MSFP Media playing 2.7, music 5)
     "baselinecap": ["PB4"],         # the baseline left unchanged above the cap (MSFP Media playing 2.7)
     "capunknown": ["CP17"],         # a fact the listing leaves out matched to a limit on it (MSFP Media playing 2.8)
-    "capbaseline": ["CP7"],         # an empty capability list answered with the file (MSFP Media playing 2.8, 2.7)
+    "capbaseline": ["CP7"],
+    "baselinemp4": ["M2"],          # the baseline served in mp4 segments (MSFP Media playing 2.7: MPEG-TS)
+    "capnots": ["CP18"],            # MPEG-TS not played from a list that leaves out segments (MSFP Media playing 2.8)         # an empty capability list answered with the file (MSFP Media playing 2.8, 2.7)
     "progress": ["PB5"],            # progress of a playback that isn't live answered 200 (MSFP Media playing 5)
     "query": ["M4"],                # a media URL served with a query string (MSFP Media fetching 2)
 }

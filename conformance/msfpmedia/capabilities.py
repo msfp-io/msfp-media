@@ -657,6 +657,29 @@ class CapabilityChecks:
         self.check("CP17", "MSFP Media playing 2.8", "a fact the listing leaves out never matches a limit on it: neither "
                    "the file nor a remux; a transcode, or the baseline", unknown_facts)
 
+        def ts_without_segments():
+            need()
+            cp, t = st["copy"], st["track"]
+            if parts_of(cp) > 1:
+                raise Skip("the copy is of several parts")
+            caps = device_of(cp, t)
+            caps.pop("files", None)
+            caps.pop("segments", None)
+            codecs = [x.get("codec") for x in (cp.get("video") if isinstance(cp.get("video"), dict) else None, t) if x]
+            if any(x not in ("h264", "hevc", "aac", "ac3", "eac3", "mp3") for x in codecs):
+                raise Skip("the copy's codecs (%s) aren't all carried by MPEG-TS" % ", ".join(map(str, codecs)))
+            served = makes({"delivery": "remux", "mediaType": top(cp) + "/mp2t"})
+            pb = picked(caps, busy_ok=not served)
+            if not served:
+                return "the source refuses a remux to %s/mp2t of this copy: %s over %s" % (top(cp), pb["method"], pb["protocol"])
+            if pb["method"] != "remux":
+                raise Fail("a list the streams match, without files or segments, and the source makes a remux to %s/mp2t: "
+                           "%s over %s; MSFP Media playing 2.8 step 2: every caller plays MPEG-TS, the baseline's (2.7), "
+                           "so a remux" % (top(cp), pb["method"], pb["protocol"]))
+            return "a list without files or segments: remux over hls (MPEG-TS, which every caller plays)"
+        self.check("CP18", "MSFP Media playing 2.8, 2.7", "a list the streams match, without files or segments: a remux in "
+                   "MPEG-TS, when the source makes it (every caller plays the baseline's segments)", ts_without_segments)
+
         def all_answers():
             need()
             if not st["answers"]:

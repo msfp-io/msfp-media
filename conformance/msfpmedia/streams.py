@@ -92,6 +92,9 @@ class StreamChecks:
             segs = [u for u in uris if not re.search(r'#EXT-X-MAP:URI="%s"' % re.escape(u), body.decode("utf-8", "replace"))]
             if not segs:
                 raise Fail("the media playlist names no segment")
+            if pb.get("baseline") and re.search(rb"^#EXT-X-MAP", body, re.M):
+                raise Fail("%s of the baseline has #EXT-X-MAP: mp4 segments; MSFP Media playing 2.7: the baseline is in "
+                           "MPEG-TS segments" % st["variant"])
             time.sleep(1)
             again = [fetch(base + st["variant"])[2], fetch(url)[2]]
             if again[0] != body:
@@ -102,8 +105,9 @@ class StreamChecks:
             st["segment"], st["segments"] = segs[0], uris
             st["playlist"] = base + st["variant"]
             return "%s: complete (VOD, EXT-X-ENDLIST last), %d URIs, the same on a second fetch" % (st["variant"], len(uris))
-        self.check(prefix + "2", "MSFP Media fetching 3.1", "the media playlist: 200, complete from the first fetch and the same on "
-                   "every fetch, the media subset, bare names", media_playlist)
+        self.check(prefix + "2", "MSFP Media fetching 3.1; MSFP Media playing 2.7", "the media playlist: 200, complete from the "
+                   "first fetch and the same on every fetch, the media subset, bare names; the baseline's in MPEG-TS segments",
+                   media_playlist)
 
         def segment():
             if pb["protocol"] == "file":

@@ -367,7 +367,9 @@ Test cases: `requests` and `deliveries` in
 | absent | the baseline (below), or what the source picks from `capabilities` (section 2.8) | any | as complete HLS ([fetching section 3.1](fetching.md#31-hls-playlists)); by byte ranges when the source picks the file |
 
 **The baseline.** Without `delivery` or `capabilities`, the source
-serves what every caller must be able to play, in complete HLS:
+serves what every caller must be able to play, in complete HLS of
+MPEG-TS segments (`video/mp2t`; `audio/mp2t` for a copy with no
+`video`), never `mp4` segments:
 
 - for a copy with video (a film, an episode, an extra): H.264 at most
   High profile and level 4.1, 8-bit 4:2:0, progressive, SDR in BT.709
@@ -525,7 +527,7 @@ answer's `method` (section 2.3).
 | Field | Type | Content |
 |-------|------|---------|
 | `files` | array of media type, optional | the containers the device plays as a file (delivery `file`), by the copy's `mediaType`: `video/mp4`, `video/matroska`, `audio/flac`…; at most 64; absent: none |
-| `segments` | array of media type, optional | the HLS segment formats it plays, besides the baseline's: `video/mp2t`, `video/mp4`, `audio/mp2t`, `audio/mp4`; at most 4; absent: none |
+| `segments` | array of media type, optional | the HLS segment formats it plays besides the baseline's MPEG-TS (section 2.7), which every caller plays whatever its list: `video/mp4`, `audio/mp4` (`video/mp2t` and `audio/mp2t` may be listed, and add nothing); at most 4; absent: MPEG-TS alone |
 | `video` | array of video entry, optional | the video codecs it decodes, each with its limits; at most 32 |
 | `audio` | array of audio entry, optional | the audio codecs it decodes, each with its limits; at most 32 |
 | `subtitles` | array of string, optional | the subtitle formats it draws itself from inside a file, as the registry's tokens of a subtitle track's `format` (`subrip`, `ass`, `hdmv_pgs_subtitle`…); at most 32 |
@@ -625,9 +627,11 @@ order:
 1. `file` (`method` `direct`, `protocol` `file`), when the file
    matches;
 2. `remux` (`method` `remux`), when the video stream and the audio
-   track both match, one of `segments` can carry them, and the copy's
-   overall rate is within the cap;
-3. `transcode` (`method` `transcode`), in one of `segments`: each
+   track both match, a segment format it plays (one of `segments`, or
+   the baseline's MPEG-TS) can carry them, and the copy's overall rate
+   is within the cap;
+3. `transcode` (`method` `transcode`), in a segment format it plays
+   (one of `segments`, or MPEG-TS): each
    stream that matches is kept unchanged (`copy`), except that when the
    copy's overall rate is above the cap, the video stream (the audio,
    for a copy with no video) is converted even when it matches, within

@@ -88,6 +88,12 @@ def _ints(lo, hi):
     return each
 
 
+def ts_playlist(body):
+    """The vectors' media playlist in MPEG-TS segments: no #EXT-X-MAP, .ts names (playing 2.7: the baseline's)."""
+    lines = [x for x in body.decode().split("\n") if not x.startswith("#EXT-X-MAP")]
+    return "\n".join(x[:-4] + ".ts" if x.endswith(".mp4") and not x.startswith("#") else x for x in lines).encode()
+
+
 def _sparse(c):
     """A copy whose listing leaves out facts video 3.3 makes optional (its
     video's fps, its tracks' sampleRate): no list limiting them matches it."""
@@ -250,8 +256,11 @@ def pick(caps, cp, track, cap, faults=()):
     one = cp.get("parts", 1) < 2 or "capparts" in faults
     if one and _container(cp["mediaType"], faults) in files and vok and aok and within:
         return "file", None, None
-    makes = [x for x in caps.get("segments") or [] if x in (top + "/mp4", top + "/mp2t")
-             and not (x.endswith("mp2t") and track and track.get("codec") in ("flac", "dts"))]
+    # The segment formats it plays: the list's, then the baseline's MPEG-TS, which every caller plays (2.7, 2.8).
+    plays = [x for x in caps.get("segments") or [] if x in (top + "/mp4", top + "/mp2t")]
+    if "capnots" not in faults:
+        plays += [top + "/mp2t"] if top + "/mp2t" not in plays else []
+    makes = [x for x in plays if not (x.endswith("mp2t") and track and track.get("codec") in ("flac", "dts"))]
     if vok and aok and makes and within:
         return "remux", makes[0], None
     if makes:
@@ -680,14 +689,14 @@ class FakeSource:
             return 409, target
         audio = self._default_audio(cp, j.get("audioTrack"))
         cap = min([x for x in (j.get("maxBitrateKbps", 0), lim["bitrateKbps"]) if x] or [0])
-        served_codecs = None
+        served_codecs, seg = None, None
         if delivery in ("file", "remux") and cap and cp["size"] * 8 / cp["durationMs"] > cap:
             return 409, refused             # bandwidth: the copy's overall rate above the cap (2.2 step 7)
         if delivery:
             method = {"file": "direct", "remux": "remux", "transcode": "transcode"}[delivery]
         elif "capabilities" in j:
             try:
-                got, _, served_codecs = pick(j["capabilities"], cp, audio, cap, self.faults)
+                got, seg, served_codecs = pick(j["capabilities"], cp, audio, cap, self.faults)
             except (AttributeError, KeyError, TypeError, ValueError):
                 got = "baseline"            # only with the fault capsloose: a list out of its forms, read anyway
             method = {"file": "direct", "remux": "remux", "transcode": "transcode"}.get(got)
@@ -699,6 +708,12 @@ class FakeSource:
                 method = "direct"           # nothing matches, the file served
         else:
             method = self._baseline(cp, audio, cap)
+        # MPEG-TS segments: the baseline's always (2.7), a remux or a list's pick in mp2t; mp4 otherwise.
+        if delivery == "remux":
+            seg = j.get("mediaType")
+        elif not delivery and seg is None:
+            seg = None if "baselinemp4" in self.faults else "x/mp2t"
+        ts = bool(seg) and seg.endswith("/mp2t")
         takes = method == "transcode" and not (tr.get("videoCodec") == "copy" and tr.get("audioCodec") == "copy")
         if purpose == "play" and takes and \
                 sum(1 for p in mine if p.get("takes") and p["purpose"] == "play") >= lim["transcodes"]:
@@ -744,7 +759,7 @@ class FakeSource:
                                "copy": cp, "title": t, "queue": [e["title"] for e in queue if e],
                                "queueProto": [e["protocol"] if e else "" for e in queue], "proto": proto,
                                "renditions": out["audioRenditions"], "played": now, "kind": "playback",
-                               "codecs": served_codecs,
+                               "codecs": served_codecs, "ts": ts,
                                "subtitles": served, "fontCount": fonts,
                                "sheetCount": -(-layout["tileCount"] // (layout["columns"] * layout["rows"])) if layout else 0}
         if old is not None:
@@ -852,7 +867,7 @@ class FakeSource:
         kind = p["kind"]
         if kind == "playback" and p["purpose"] == "download":
             kind = "download"
-        names = ["v0.m3u8", "init.mp4", "seg0.mp4", "seg-1.mp4"] + ["a%d.m3u8" % i for i in range(41)]
+        names = ["v0.m3u8", "init.mp4", "seg0.mp4", "seg-1.mp4", "seg0.ts", "seg-1.ts"] + ["a%d.m3u8" % i for i in range(41)]
         ticket = {"kind": kind, "protocol": p.get("proto"), "subtitles": p.get("subtitles", []),
                   "fontCount": p.get("fontCount", 0), "sheetCount": p.get("sheetCount", 0),
                   "queue": p.get("queueProto", []), "names": names}
@@ -870,6 +885,10 @@ class FakeSource:
             body, ctype = self._master(p), "application/vnd.apple.mpegurl"
         elif name.endswith(".m3u8"):
             body, ctype = vec["a media playlist"]["text"].encode(), "application/vnd.apple.mpegurl"
+            if p.get("ts"):
+                body = ts_playlist(body)
+        elif name in ("seg0.ts", "seg-1.ts"):
+            body, ctype, ranged = (bytes([0x47]) + bytes(187)) * 20, "video/mp2t", True
         elif name in ("init.mp4", "seg0.mp4", "seg-1.mp4"):
             body, ctype, ranged = (bytes(range(256)) * 40)[:4000], "video/mp4", True
         elif name == "file":
