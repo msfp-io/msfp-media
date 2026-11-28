@@ -30,6 +30,9 @@ def parser():
                                              "through a product's own player API, as its binding file describes it")
     ap.add_argument("--binding", required=True, help="the binding file (JSON; README.md, \"Player mode\")")
     ap.add_argument("--check-binding", action="store_true", help="only check the binding file, then exit")
+    ap.add_argument("--plain-http", action="store_true",
+                    help="accept a binding whose base or stream root is plain http:// (a local test only: MSFP Media "
+                         "fetching 1 requires https)")
     ap.add_argument("--no-operator", action="store_true", help="skip every check that needs the source's operator")
     ap.add_argument("--operator", action="store_true", help="run the operator steps even when stdin isn't a terminal")
     ap.add_argument("--operator-timeout", type=int, default=300, help="seconds to wait for each operator step (default 300)")
@@ -67,7 +70,8 @@ def run(a, binding, headers, report, operator_hook=None):
         "stated" if "limits" in binding else "none stated",
         "%d bytes" % binding["answerBound"] if "answerBound" in binding else "none beyond MSFP Media's pages"))
     if binding["base"].startswith("http://") or binding["streamRoot"].startswith("http://"):
-        report.note("plain http:// in the binding: fine for a test install, not for a product's real API")
+        report.note("plain http:// in the binding, accepted by --plain-http: a test install's run, not a product's "
+                    "real API (MSFP Media fetching 1 requires https)")
     report.note("sections are MSFP Media's; MSFP's own (a peer mode's carrier) don't apply here and are left out")
     suite = PlayerSuite(a, report, binding, headers, operator_hook=operator_hook)
     try:
@@ -90,6 +94,11 @@ def main():
     headers, missing = ([], []) if bad else header_values(binding)
     if bad or missing:
         print("the binding %s can't be used:\n  %s" % (a.binding, "\n  ".join(bad + missing)), file=sys.stderr)
+        return 2
+    plain = [k for k in ("base", "streamRoot") if binding[k].startswith("http://")]
+    if plain and not a.plain_http:
+        print("the binding %s uses plain http:// (%s); MSFP Media requires https (fetching 1). For a local test, "
+              "run with --plain-http" % (a.binding, ", ".join(plain)), file=sys.stderr)
         return 2
     if a.check_binding:
         print("the binding %s is well formed: %s, %d call(s)" % (a.binding, binding["name"], len(binding["calls"])))

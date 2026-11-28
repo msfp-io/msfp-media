@@ -91,6 +91,11 @@ EXAMPLE_TOKEN=... python3 conformance/player.py --binding my-product.json
 python3 conformance/player.py --binding my-product.json --check-binding
 ```
 
+A binding whose base or stream root is plain `http://` is refused unless
+the run is given `--plain-http`, for a local test only: MSFP Media
+requires HTTPS ([fetching section 1](../spec/v0/fetching.md#1-the-urls)),
+and the report says the run accepted plain HTTP.
+
 Options: `--skip` (check IDs or prefixes), `--json FILE`, `-v`, and for
 the source's operator `--watch-changes SECONDS` (T9: the operator adds
 and removes a title), `--operator`, `--no-operator`.
