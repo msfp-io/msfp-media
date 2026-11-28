@@ -38,6 +38,8 @@ PICTURES = ("hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle")     # MSFP Medi
 TEXTS = ("subrip", "webvtt", "mov_text", "ttml", "ass", "ssa")
 LIMIT_REFUSAL = (409, "too-many-playbacks")     # its own refusal over its limits (MSFP Media base 4: a carrier's)
 _CODECS = re.compile(r"[A-Za-z0-9.+-]{1,64}")
+# Codecs whose streams and tracks require codecs (MSFP Media video 3.3, 3.4), so their entries do (playing 2.8).
+_NEEDS_CODECS = ("h264", "hevc", "av1", "vp9", "aac", "dts")
 _AVC = re.compile(r"(avc1|avc3)\.([0-9A-Fa-f]{2})[0-9A-Fa-f]{2}([0-9A-Fa-f]{2})")
 SAME_CONTAINER = ("mp4", "matroska", "mp2t", "webm", "ogg", "3gpp", "3gpp2")   # video 3.5's pairs
 
@@ -86,7 +88,7 @@ def _ints(lo, hi):
     return each
 
 
-def read_capabilities(o):
+def read_capabilities(o, faults=()):
     """Raises CapsRefused for a list out of 2.8's forms; unknown members
     and unknown values of the right form pass (hints)."""
     if not isinstance(o, dict):
@@ -98,6 +100,8 @@ def read_capabilities(o):
     def video(e):
         if not isinstance(e, dict) or token(e.get("codec")) is None:
             raise CapsRefused("a video entry without codec")
+        if e["codec"] in _NEEDS_CODECS and not e.get("codecs") and "capcodecs" not in faults:
+            raise CapsRefused("a %s entry without codecs" % e["codec"])
         _list(e, "codecs", 16, _formed(_CODECS, "codecs"))
         _int(e, "maxWidth", 1, 100000)
         _int(e, "maxHeight", 1, 100000)
@@ -115,6 +119,8 @@ def read_capabilities(o):
     def audio(e):
         if not isinstance(e, dict) or token(e.get("codec")) is None:
             raise CapsRefused("an audio entry without codec")
+        if e["codec"] in _NEEDS_CODECS and not e.get("codecs") and "capcodecs" not in faults:
+            raise CapsRefused("a %s entry without codecs" % e["codec"])
         _list(e, "codecs", 16, _formed(_CODECS, "codecs"))
         _int(e, "maxChannels", 1, 64)
         _list(e, "objects", 8, _formed(token, "token"))
@@ -527,7 +533,7 @@ class FakeSource:
             if any(f in j for f in ("delivery", "mediaType", "transcode")) or j.get("purpose", "play") != "play":
                 return "capabilities with a delivery"
             try:
-                read_capabilities(j["capabilities"])
+                read_capabilities(j["capabilities"], self.faults)
             except CapsRefused as e:
                 if "capsloose" not in self.faults:
                     return "capabilities: %s" % e

@@ -553,8 +553,10 @@ Audio entry: one codec, and how far the device plays it.
 
 **Reading the list.** The source refuses (`400`) a `capabilities` that
 isn't an object, a member of the wrong JSON type, a list past its
-bound, an entry without `codec`, a number out of its range, and a value
-that isn't of its form (a token, a media type, a `codecs` string of
+bound, an entry without `codec`, an entry without `codecs` (or with
+none in it) whose codec requires them (`h264`, `hevc`, `av1`, `vp9`;
+`aac`, `dts`), a number out of its range, and a value that isn't of
+its form (a token, a media type, a `codecs` string of
 [video section 3.5](video.md#35-names), an `fps` fraction). A value of
 the right form it doesn't know (a codec, a media type, a `threeD`
 layout) is a hint ([base section 3](base.md#3-unknown-values)): it is

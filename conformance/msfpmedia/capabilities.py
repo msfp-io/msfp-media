@@ -318,6 +318,11 @@ class CapabilityChecks:
                      ("33 audio entries", {"audio": [dict(A, maxChannels=1 + i % 8) for i in range(33)]}),  # "at most 32"
                      ("subtitles of 33", {"subtitles": ["subrip"] * 33}),                                # "at most 32"
                      ("a video entry without codec", {"video": [{"maxHeight": 1080}]}),
+                     ("an h264 entry without codecs", {"video": [{"codec": "h264", "maxHeight": 1080}]}),
+                     ("an hevc entry without codecs", {"video": [{"codec": "hevc"}]}),
+                     ("an h264 entry with no codecs in it", {"video": [{"codec": "h264", "codecs": []}]}),
+                     ("an av1 entry without codecs", {"video": [{"codec": "av1"}]}),
+                     ("a vp9 entry without codecs", {"video": [{"codec": "vp9"}]}),
                      ("a video entry that isn't an object", {"video": ["h264"]}),
                      ("a codec that isn't a token", {"video": [{"codec": "H.264!"}]}),
                      ("a codecs string out of its form", {"video": [{"codec": "h264", "codecs": ["avc1 64"]}]}),
@@ -337,6 +342,8 @@ class CapabilityChecks:
                      ("interlaced a string", {"video": [dict(H, interlaced="yes")]}),
                      ("maxRefFrames 17", {"video": [dict(H, maxRefFrames=17)]}),                         # "1 to 16"
                      ("an audio entry without codec", {"audio": [{"maxChannels": 2}]}),
+                     ("an aac entry without codecs", {"audio": [{"codec": "aac", "maxChannels": 2}]}),
+                     ("a dts entry without codecs", {"audio": [{"codec": "dts", "maxChannels": 6}]}),
                      ("maxChannels 0", {"audio": [dict(A, maxChannels=0)]}),                             # "1 to 64"
                      ("maxSampleRate 7,999", {"audio": [dict(A, maxSampleRate=7999)]}),                  # "8,000 to 768,000"
                      ("audio maxBitDepth 7", {"audio": [dict(A, maxBitDepth=7)]}),                       # "8 to 32"
