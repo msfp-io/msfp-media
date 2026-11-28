@@ -510,6 +510,10 @@ reused, for another playback or after its own has ended. The source
 compares tickets in a way whose time doesn't depend on how much of a
 ticket matches (a lookup by a hash of the ticket is enough), and
 neither side writes tickets into logs, diagnostics or error messages.
+That includes what runs in front of either side and records request
+paths: a reverse proxy's or a load balancer's access log, tracing, crash
+reports. Each leaves the ticket out of the path it keeps (for example,
+writing `<stream root>…/<name>`), or keeps no paths of media URLs.
 
 ### 4.2 Kinds and how long each works
 
@@ -567,6 +571,10 @@ A download's limits are the carrier's
   signed. HTTPS is required, with certificates the carrier says the
   caller accepts, so an observer can't read a ticket, and an attacker
   on the path can't change the media without breaking TLS.
+- **Tickets in paths.** A ticket travels in the URL path, which
+  servers and proxies log by default, and it opens its media until it
+  ends. A log that kept it gives that media to whoever reads the log;
+  hence the rule of section 4.1 for what runs in front of either side.
 - **Hostile media.** Check playlists, and what the content parts add
   ([video section 7](video.md#7-security-considerations): subtitles,
   fonts, preview sheets), before using or relaying them; never let a
