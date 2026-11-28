@@ -189,10 +189,13 @@ and expects the list's answer to pick it only when the source served it,
 and never when it refused it; a `503` then fails, since no transcode is
 needed. Where the source picks a transcode, the check reads the master
 playlist's `CODECS`: each converted stream must be of a codec of the
-list (step 3), or the whole the baseline (step 4). Facts the listing
-leaves out (`bitDepth` reads 8 and `colour.transfer` 1, as 2.8 reads
-them; others have no default) can't be judged against the baseline:
-either method passes, and the detail says so.
+list (step 3), or the whole the baseline (step 4). A fact the listing
+leaves out never matches a limit on it (2.8; only `bitDepth`, 8, and
+`colour.transfer`, 1, read a default there) and is never within the
+baseline (2.7): a stream left unchanged with one fails. What the suite
+can't see is said in the detail: whether a transcode kept a matching
+stream unchanged inside it (the master playlist's `CODECS` look the
+same either way).
 
 | ID | Section | What |
 |----|---------|------|
@@ -234,8 +237,10 @@ python3 conformance/selftest.py [-v] [--quick]
 3. Player mode against a made-up product's API in process
    (`msfpmedia/fake.py`, bound by [bindings/fake.json](bindings/fake.json),
    its `{id}` in the paths of `progress` and `stop`, a bearer token, its
-   own limits and refusal over them, the capability list): every check
-   passes, but CP1, which needs a carrier that doesn't take the list.
+   own limits and refusal over them, the capability list; one copy whose
+   listing leaves out facts, tracks of `fLaC`, the baseline in MPEG-TS,
+   a `404` from its routing for a missing path ID): every check passes,
+   but CP1, which needs a carrier that doesn't take the list.
 4. A short run against the fake as a carrier that doesn't take the
    capability list, with `libraries` over `GET`: CP1 passes, the other CP
    checks skip; L5 (bad bodies) skips.
@@ -247,9 +252,14 @@ python3 conformance/selftest.py [-v] [--quick]
    first entry of a codec read; `audio/mp4` not the container of
    `video/mp4`; a copy of several parts given as the file; Dolby Vision
    ignored; the cap ignored; a stream converted to a codec the list
-   doesn't name; a track's FLAC left unchanged as the baseline; `progress`
-   of an ended playback answered `200`; a media URL served with a query
-   string.
+   doesn't name; a track's FLAC left unchanged as the baseline; a
+   `codecs` entry missing where its codec requires it, or `maxRefFrames`
+   off `h264`, accepted; the baseline left unchanged above the cap; a
+   fact the listing leaves out matched to a limit; the baseline in `mp4`
+   segments; MPEG-TS not played from a list without `segments`; `fLaC`
+   not matched by `flac`; a `404` for a malformed body whose path ID is
+   well formed; `progress` of an ended playback answered `200`; a media
+   URL served with a query string.
 
 `--quick` skips part 5. MSFP's suite runs the same checks in peer mode,
 and its self-test runs them against its fake server. It exits `0` when

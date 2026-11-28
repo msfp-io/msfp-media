@@ -853,14 +853,15 @@ and a number from 0 to 999 without leading zeros) is refused (`400`).
 
 **Without `delivery`** and without a capability list
 ([playing section 2.8](playing.md#28-the-capability-list)), the source
-serves the baseline every caller must play, in complete HLS, as
-[playing section 2.7](playing.md#27-delivery) says. For a copy with
+serves the baseline every caller must play, in complete HLS of MPEG-TS
+segments, as [playing section 2.7](playing.md#27-delivery) says. For a copy with
 `video`: H.264 at most High profile and level 4.1, 8-bit 4:2:0,
 progressive, SDR in BT.709 (H.273 `primaries`, `transfer`
 and `matrix` 1); AAC-LC, at most 2 channels, at most 48 kHz. For a copy
 with no `video` (an extra such as a theme song): the same AAC, audio
-only. It may leave a stream unchanged only when it is already within
-that. A caller that wants anything else (the copy as it is, a
+only. It may leave a stream unchanged only when it is known to be
+within that (a fact the listing leaves out isn't) and the copy is
+within the bitrate cap. A caller that wants anything else (the copy as it is, a
 remux, other codecs) asks for it with `delivery`: it has every copy's
 facts, and knows its device; or, where its carrier allows it, sends its
 capability list, and the source chooses.

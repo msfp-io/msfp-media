@@ -908,6 +908,17 @@ Test cases: `downloads` in
    can (section 2.7). Writing choices: the idle limit as twice the
    interval; a `replaces` naming no live playback of the caller is
    ignored.
+4. **Owner's decisions of 2026-11-28**, from building the conformance
+   suite's player mode and an independent review of its capability
+   checks: an entry without the `codecs` its codec requires is refused
+   (`400`), and so is `maxRefFrames` off `h264`; the bitrate cap wins
+   over a match and binds the baseline (sections 2.7, 2.8); a fact the
+   listing leaves out never matches a limit and is never within the
+   baseline; the baseline is in MPEG-TS segments, which every caller
+   plays, so `segments` adds to it; `hdr` never stops a match; the
+   Dolby Vision condition is the stream's `dv`; `transfers` are 0 to
+   255; a bare four-character audio `codecs` also matches its lowercase
+   form.
 
 The choices made while MSFP version 0 was written, for the rules that
 moved here, stay listed in MSFP's

@@ -420,8 +420,10 @@ A track, of either scheme, shows its album's art.
 - **Without `delivery`** and without a capability list the source serves
   playing's baseline for a copy with no video ([playing section 2.7](playing.md#27-delivery)):
   AAC-LC, at most 2 channels, at most 48 kHz, audio only, in complete
-  HLS, which every caller must play. It may leave the stream
-  unchanged only when it is already within that.
+  HLS of MPEG-TS segments (`audio/mp2t`), which every caller must play.
+  It may leave the stream unchanged only when it is known to be within
+  that (a fact the listing leaves out isn't) and the copy is within the
+  bitrate cap.
 - **A remux** of a track names a `mediaType` of `audio/mp2t` (MPEG-TS
   segments) or `audio/mp4` (fragmented MP4 segments): the copy has no
   video. Another well-formed media type, `video/mp4` among them, is
