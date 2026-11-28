@@ -143,10 +143,10 @@ class StreamChecks:
             bad += self.head_405(heads)
             if bad:
                 raise Fail("\n".join(bad))
-            return "404 for a query, browser headers, an unknown ticket and name; POST, PUT, DELETE 405; HEAD 405 with " \
+            return self.said("404 for a query, browser headers, an unknown ticket and name; POST, PUT, DELETE 405; HEAD 405 with ") + \
                    "Allow: GET on %d URL(s)" % len(heads)
-        self.check(prefix + "4", "MSFP Media fetching 1, 2.2; media 2", "a query, browser headers, a ticket never given: 404; other methods "
-                   "and HEAD: 405", refusals)
+        self.check(prefix + "4", "MSFP Media fetching 1, 2.2; media 2", self.said("a query, browser headers, a ticket never given: 404; other methods "
+                                                                           "and HEAD: 405"), refusals)
 
         def range_on_playlist():
             if pb["protocol"] != "hls":

@@ -273,7 +273,7 @@ class RevisionChecks:
                 if a.status == 200:
                     self.stop(a.json)
                 if not (a.status == 409 and self.carrier.carried(a) and a.problem_type() == want):
-                    bad.append("%s: %s, not a signed 409 %s" % (name, a.short(), want))
+                    bad.append(self.said("%s: %s, not a signed 409 %s") % (name, a.short(), want))
             out.append("%d unknown tokens refused with 409: the delivery delivery-refused, %d targets target-refused" % (
                 len(cases), sum(1 for x in cases if x[2] == T)))
             a = self.play({"title": k, "versionId": cp["id"], "conformanceUnknownMember": {"x": [1]}})
@@ -312,7 +312,7 @@ class RevisionChecks:
                     out.append("%s: %d %s" % (name, a.status, a.problem_type()))
                     continue
                 if a.status != 200 or not self.carrier.carried(a):
-                    bad.append("%s: %s, not a signed 200, 409 delivery-refused or target-refused, or 503 server-busy"
+                    bad.append(self.said("%s: %s, not a signed 200, 409 delivery-refused or target-refused, or 503 server-busy")
                                % (name, a.short()))
                     continue
                 try:
@@ -347,8 +347,8 @@ class RevisionChecks:
                 if a.status == 200:
                     self.stop(a.json)
                 if not (a.status == 409 and self.carrier.carried(a) and a.problem_type() == "target-refused"):
-                    bad.append("burnSubtitle %s with video copy: %s, not a signed 409 target-refused (MSFP Media playing 2.7, "
-                               "MSFP Media video 5.1)" % (subs[0], a.short()))
+                    bad.append(self.said("burnSubtitle %s with video copy: %s, not a signed 409 target-refused (MSFP Media playing 2.7, "
+                                         "MSFP Media video 5.1)") % (subs[0], a.short()))
                 else:
                     out.append("burnSubtitle with video copy: 409 target-refused")
             if bad:
@@ -362,7 +362,7 @@ class RevisionChecks:
     def download_checks(self, k):
         Fail, Skip = _x()
         lim = self.kept_limits()
-        refusal = "%d %s" % self.carrier.limit_refusal
+        refusal = self.refusal_said()
         st = {}
 
         def body():
@@ -373,6 +373,9 @@ class RevisionChecks:
 
         def limits():
             b, cp = body()
+            if self.carrier.limit_refusal is None:
+                raise Skip("the carrier states no limits, nor its refusal over them: downloads are its choice (MSFP Media "
+                           "playing 6)")
             if lim["downloads"] == 0:
                 a = self.play(b)
                 if a.status == 200:
@@ -406,15 +409,15 @@ class RevisionChecks:
                     a2 = self.play(b)
                     if a2.status == 200:
                         live.append(a2.json)
-                        raise Fail("download %d of a pairing whose downloads is %d was answered 200" % (d + 1, d))
+                        raise Fail(self.said("download %d of a pairing whose downloads is %d was answered 200") % (d + 1, d))
                     self.carrier.expect(a2, *self.carrier.limit_refusal)
                     out.append("download %d: %s" % (d + 1, refusal))
                 return "; ".join(out)
             finally:
                 for j in live + extra:
                     self.stop(j)
-        self.check("PB18", "playback 7, 5; MSFP Media playing 6, 2.2", "downloads: 409 stream-limit-reached when none are allowed; else 200 "
-                   "the file, beside the streams, within downloads", limits)
+        self.check("PB18", "playback 7, 5; MSFP Media playing 6, 2.2", "downloads: %s when none are allowed; else 200 "
+                   "the file, beside the streams, within downloads" % refusal, limits)
 
         def speed():
             if "pb" not in st:
@@ -455,7 +458,7 @@ class RevisionChecks:
                 a = c.call(name.split()[0], b)
                 self.carrier.seen(a)
                 if a.status != want or not self.carrier.carried(a):
-                    bad.append("%s after the download's stop: %s, not a signed %d (MSFP Media playing 6: late reports)" % (
+                    bad.append(self.said("%s after the download's stop: %s, not a signed %d (MSFP Media playing 6: late reports)") % (
                         name, a.short(), want))
             s, _, _ = c.get(j["url"], [("Range", "bytes=0-99")])
             if s != 404:
@@ -510,8 +513,8 @@ class RevisionChecks:
             st["base"], st["layout"] = self.root + kept["ticket"] + "/", cp["previewLayout"]
             return "%s, copy %s: a ticket and the catalog's etag; %d sheet(s) by the catalog's layout; " % (
                 key, cp["id"], sheet_count(cp["previewLayout"])) + self.sheet_check(st["base"], st["layout"])
-        self.check("PV1", "MSFP Media video 5.5, 5.6; MSFP Media fetching 3.4", "previews: 200 signed, a ticket and the copy's etag, no URL; the "
-                   "sheets of the catalog's previewLayout under that ticket, 404 past the count", previews)
+        self.check("PV1", "MSFP Media video 5.5, 5.6; MSFP Media fetching 3.4", self.said("previews: 200 signed, a ticket and the copy's etag, no URL; the "
+                   "sheets of the catalog's previewLayout under that ticket, 404 past the count"), previews)
 
         def scope():
             if "base" not in st:
@@ -547,12 +550,12 @@ class RevisionChecks:
                 a = c.call("previews", b)
                 self.carrier.seen(a)
                 if a.status != want or not self.carrier.carried(a):
-                    bad.append("%s: %s, not a signed %d" % (name, a.short(), want))
+                    bad.append(self.said("%s: %s, not a signed %d") % (name, a.short(), want))
             if bad:
                 raise Fail("\n".join(bad))
             return "%d refusals: 400 for malformed requests, 404 for what isn't offered or has no previewLayout" % len(forms)
-        self.check("PV3", "MSFP Media video 5.6", "previews refusals: a signed 400 for a malformed request, 404 for a copy without "
-                   "previewLayout or not offered", refusals)
+        self.check("PV3", "MSFP Media video 5.6", self.said("previews refusals: a signed 400 for a malformed request, 404 for a copy without "
+                   "previewLayout or not offered"), refusals)
 
     # ---- music (MSFP Media music 5, 5.2, 6) -----------------------------------------------------------
 
@@ -645,9 +648,9 @@ class RevisionChecks:
                 if not (a.status == 400 and self.carrier.carried(a)):
                     bad.append("%s: %s" % (name, a.short()))
             if bad:
-                raise Fail("expected a signed 400 for:\n" + "\n".join(bad))
-            return "7 malformed queues refused with a signed 400"
-        self.check("MU3", "MSFP Media music 5.2", "a malformed queue: a signed 400", queue_refusals)
+                raise Fail(self.said("expected a signed 400 for:\n") + "\n".join(bad))
+            return self.said("7 malformed queues refused with a signed 400")
+        self.check("MU3", "MSFP Media music 5.2", self.said("a malformed queue: a signed 400"), queue_refusals)
 
         def lyrics():
             ts = tracks()
@@ -675,7 +678,7 @@ class RevisionChecks:
                 r = c.call("lyrics", b)
                 self.carrier.seen(r)
                 if r.status != want or not self.carrier.carried(r):
-                    bad.append("%s: %s, not a signed %d" % (name, r.short(), want))
+                    bad.append(self.said("%s: %s, not a signed %d") % (name, r.short(), want))
             if bad:
                 raise Fail("\n".join(bad))
             return "%s: %d set(s) of lyrics kept whole; 400 without versionId, 404 for another copy" % (

@@ -1,0 +1,21 @@
+{
+ "msfpMediaBinding": 0,
+ "name": "Fake player API (msfpmedia/fake.py)",
+ "base": "http://127.0.0.1:8099/api/v2",
+ "headers": {"Authorization": {"env": "MSFP_MEDIA_FAKE_TOKEN", "prefix": "Bearer "}},
+ "calls": {
+  "libraries": {"method": "POST", "path": "/libraries"},
+  "titles": {"method": "POST", "path": "/titles"},
+  "image": {"method": "POST", "path": "/image"},
+  "play": {"method": "POST", "path": "/play"},
+  "progress": {"method": "POST", "path": "/playback/{id}/progress", "idInBody": false},
+  "stop": {"method": "POST", "path": "/playback/{id}/stop", "idInBody": false},
+  "previews": {"method": "POST", "path": "/previews"},
+  "lyrics": {"method": "POST", "path": "/lyrics"}
+ },
+ "streamRoot": "http://127.0.0.1:8099/media/",
+ "parts": ["video", "music"],
+ "capabilities": true,
+ "limits": {"streams": 2, "transcodes": 1, "bitrateKbps": 0, "downloads": 1, "downloadsPerDay": 50, "downloadKbps": 2000},
+ "limitRefusal": {"status": 409, "type": "too-many-playbacks"}
+}

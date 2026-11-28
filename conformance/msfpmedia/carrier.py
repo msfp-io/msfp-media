@@ -42,6 +42,14 @@ The interface, each member as the checks use it:
 - carried(a): whether a is carried as the carrier carries answers
   (MSFP: signed by the server's key); a refusal that isn't is no
   refusal of the source.
+- carried_word: the word the checks' texts say an answer carried so with
+  (MSFP: "signed", as in "a signed 404"); "" for none ("a 404").
+- limits_word, limits_holder, caller_word, source_word, peer_word,
+  refused_headers_word: the carrier's words for what the checks' texts
+  say in MSFP's (MSFP_WORDS: "the pairing's" streams, "a pairing" whose
+  streams are used, "viewer's server", "owning server", "this peer",
+  "browser headers" refused on a fetch); a carrier without them gets the
+  defaults (the carrier's, a caller, caller, source, this caller, none).
 - limits(): the carrier's limits for this caller (playing 2.2), as a
   caller keeps them: streams (absent: none), transcodes, bitrateKbps,
   downloads, downloadsPerDay, downloadKbps (0: none), or None when it
@@ -73,11 +81,22 @@ The run itself is the suite's (checks.MediaChecks says what it gives:
 check, parts_on, note_default, the operator)."""
 
 
+MSFP_WORDS = (("limits_word", "the pairing's"), ("limits_holder", "a pairing"), ("caller_word", "viewer's server"),
+              ("source_word", "owning server"), ("peer_word", "this peer"), ("refused_headers_word", "browser headers"))
+
+
 class Carrier:
     """The interface, with the defaults of a carrier that adds nothing.
     A carrier sets root and implements the calls."""
 
     limit_refusal = None
+    carried_word = ""
+    limits_word = "the carrier's"
+    limits_holder = "a caller"
+    caller_word = "caller"
+    source_word = "source"
+    peer_word = "this caller"
+    refused_headers_word = ""
     refused_headers = ()
     purposes = {}
 

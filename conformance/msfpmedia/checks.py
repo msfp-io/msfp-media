@@ -34,7 +34,8 @@ from .media import Refused as MediaRefused, image_answer, image_kind, image_url
 from .music import music_key
 from . import load_vectors
 from .base import dumps, is_int
-from .playback import STREAM_NAME, Refused, keep_play_answer
+from .carrier import MSFP_WORDS
+from .playback import CAPABILITIES, STREAM_NAME, Refused, keep_play_answer
 from .report import PASS
 from .revision import RevisionChecks
 from .streams import StreamChecks
@@ -113,6 +114,31 @@ def scheme_of(key):
 class MediaChecks(StreamChecks, RevisionChecks):
     libraries_answer = None     # the latest libraries answer L1 read (a carrier may take members of its own)
 
+    def said(self, text):
+        """text in the carrier's words. The checks' texts say MSFP's
+        (carrier.MSFP_WORDS: a signed 404, the pairing's streams, the
+        viewer's server, browser headers); another carrier gives its own
+        in the same attributes (carrier.py), or none."""
+        c = self.carrier
+        w = c.carried_word
+        if w != "signed":
+            text = re.sub(r"(?<=[0-9]) signed\b|\bsigned ",
+                          lambda m: ((" " + w) if m.group(0)[0] == " " else (w + " ")) if w else "", text)
+        for attr, msfp in MSFP_WORDS:
+            mine = getattr(c, attr, msfp)
+            if mine == msfp:
+                continue
+            if attr == "refused_headers_word":
+                text = text.replace(", " + msfp, ", " + mine if mine else "")
+            else:
+                text = text.replace(msfp, mine)
+        return text
+
+    def refusal_said(self):
+        """The carrier's refusal over its limits, as a detail says it."""
+        lr = self.carrier.limit_refusal
+        return "%d %s" % lr if lr else "the carrier's refusal over its limits"
+
     def need(self, part):
         _, Skip = _x()
         if part not in self.parts_on():
@@ -175,7 +201,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
             self.libraries = ls
             self.libraries_answer = j
             return "%d librar%s: %s" % (len(ls), "y" if len(ls) == 1 else "ies", ", ".join(x["id"] for x in ls) or "none offered")
-        self.check("L1", "MSFP Media listing 2", "libraries: 200 signed, IDs in their form, no ID twice", libs)
+        self.check("L1", "MSFP Media listing 2", self.said("libraries: 200 signed, IDs in their form, no ID twice"), libs)
 
         self.carrier.checks("libraries")
 
@@ -208,8 +234,8 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 a = c.call("libraries", body)
                 self.carrier.expect(a, 404)
                 out.append(name)
-            return "signed 404 for " + ", ".join(out)
-        self.check("L5", "MSFP Media listing 2; core 2.3", "a libraries body that isn't an I-JSON object gets a signed 404", bad_body)
+            return self.said("signed 404 for ") + ", ".join(out)
+        self.check("L5", "MSFP Media listing 2; core 2.3", self.said("a libraries body that isn't an I-JSON object gets a signed 404"), bad_body)
         self.titles_checks()
 
     # ---- catalog: titles (MSFP Media listing 3, MSFP Media video 3-4, MSFP Media music 2-3) ------------------------------
@@ -375,9 +401,9 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 if not (a.status == 404 and self.carrier.carried(a)):
                     bad.append("%s: %s" % (name, a.short()))
             if bad:
-                raise Fail("expected a signed 404 for:\n" + "\n".join(bad))
-            return "%d bad requests refused with a signed 404" % len(forms)
-        self.check("T6", "MSFP Media listing 3; core 2.3", "bad titles requests (since, after, libraries; null) get a signed 404", bad_requests)
+                raise Fail(self.said("expected a signed 404 for:\n") + "\n".join(bad))
+            return self.said("%d bad requests refused with a signed 404") % len(forms)
+        self.check("T6", "MSFP Media listing 3; core 2.3", self.said("bad titles requests (since, after, libraries; null) get a signed 404"), bad_requests)
 
         def unknown_library():
             need()
@@ -520,7 +546,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 a = c.call("titles", body)
                 self.carrier.seen(a)
                 if not (a.status == 404 and self.carrier.carried(a)):
-                    bad.append("%s: %s, not a signed 404 (MSFP Media listing 3.3)" % (name, a.short()))
+                    bad.append(self.said("%s: %s, not a signed 404 (MSFP Media listing 3.3)") % (name, a.short()))
             return bad
 
         def no_libraries():
@@ -558,7 +584,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
                             ("kind an array", dumps({"libraries": libs, "kind": ["movie"]}))])
             if bad:
                 raise Fail("\n".join(bad))
-            return "kind lists that kind alone (%s); a token that is no kind, none; malformed kinds a signed 404" % ", ".join(out)
+            return self.said("kind lists that kind alone (%s); a token that is no kind, none; malformed kinds a signed 404") % ", ".join(out)
         self.check("T14", "MSFP Media listing 3.6, 3.3", "titles with kind: the titles of that kind only; malformed, 404", kinds)
 
         def under():
@@ -590,8 +616,8 @@ class MediaChecks(StreamChecks, RevisionChecks):
                             ("under over 512 bytes", dumps({"libraries": libs, "under": "movie/tmdb/" + "9" * 502}))])
             if bad:
                 raise Fail("\n".join(bad))
-            return "under lists the titles directly under it (%s); with since, the whole list; under a key not held, " \
-                   "none; malformed, a signed 404" % "; ".join(out)
+            return self.said("under lists the titles directly under it (%s); with since, the whole list; under a key not held, "
+                             "none; malformed, a signed 404") % "; ".join(out)
         self.check("T15", "MSFP Media listing 3.6, 3.2, 3.3", "titles with under: the titles directly under that key; "
                    "always the whole list; malformed, 404", under)
 
@@ -613,7 +639,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
             with_image = [t for t in self.local_titles() if t.get("image") is True and kind_of(t) in ("movie", "series",
                                                                                                       "artist", "album")]
             if not with_image:
-                raise Skip("no local title with an image offered (share local titles with this peer, one with an image)")
+                raise Skip(self.said("no local title with an image offered (share local titles with this peer, one with an image)"))
             t = with_image[0]
             a = self.carrier.expect(c.call("image", {"title": t["key"]}), 200)
             try:
@@ -638,8 +664,8 @@ class MediaChecks(StreamChecks, RevisionChecks):
             st["url"] = url
             return "%s: a %dx%d %s of %d bytes, at <stream root><ticket>/image built from the answer's ticket" % (
                 t["key"], w, h, fmt.upper(), len(body))
-        self.check("I1", "MSFP Media listing 4.4; MSFP Media fetching 1, 3.4", "image: 200 signed, the ticket and no URL; <stream root><ticket>/image "
-                   "a JPEG or PNG within 1 MiB and 4,096 pixels", image)
+        self.check("I1", "MSFP Media listing 4.4; MSFP Media fetching 1, 3.4", self.said("image: 200 signed, the ticket and no URL; <stream root><ticket>/image "
+                   "a JPEG or PNG within 1 MiB and 4,096 pixels"), image)
 
         def scope():
             if "url" not in st:
@@ -669,27 +695,27 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 a = c.call("image", body)
                 self.carrier.seen(a)
                 if not (a.status == want and self.carrier.carried(a)):
-                    bad.append("%s: %s, not a signed %d" % (name, a.short(), want))
+                    bad.append(self.said("%s: %s, not a signed %d") % (name, a.short(), want))
             public = next((t for t in self.whole or [] if scheme_of(t.get("key")) in ("tmdb", "tvdb", "mb")), None)
             if public:
                 a = c.call("image", {"title": public["key"]})
                 self.carrier.seen(a)
                 if not (a.status == 404 and self.carrier.carried(a)):
-                    bad.append("%s, not a local title: %s, not a signed 404" % (public["key"], a.short()))
+                    bad.append(self.said("%s, not a local title: %s, not a signed 404") % (public["key"], a.short()))
             others = [t for t in self.local_titles() if t.get("image") is not True or kind_of(t) not in (
                 "movie", "series", "artist", "album")]
             if others:
                 a = c.call("image", {"title": others[0]["key"]})
                 self.carrier.seen(a)
                 if not (a.status == 404 and self.carrier.carried(a)):
-                    bad.append("%s (%s, image %r): %s, not a signed 404" % (others[0]["key"], kind_of(others[0]),
+                    bad.append(self.said("%s (%s, image %r): %s, not a signed 404") % (others[0]["key"], kind_of(others[0]),
                                                                           others[0].get("image"), a.short()))
             if bad:
                 raise Fail("\n".join(bad))
             return "400 for bodies that aren't {title}; 404 for a key not offered%s%s" % (
                 ", a public title" if public else "", ", a local title without an image" if others else "")
-        self.check("I3", "MSFP Media listing 4.4", "image refusals: a signed 400 for a malformed body, 404 for a title without "
-                   "an image to give", refusals)
+        self.check("I3", "MSFP Media listing 4.4", self.said("image refusals: a signed 400 for a malformed body, 404 for a title without "
+                   "an image to give"), refusals)
 
     # ---- playback (MSFP Media playing 2-6, MSFP Media video 5, MSFP Media music 5) -------------------------------------
 
@@ -701,7 +727,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
         if isinstance(pb, dict) and isinstance(pb.get("id"), str):
             try:
                 self.carrier.call("stop", {"id": pb["id"]})
-            except OSError:
+            except (OSError, _x()[1]):
                 pass
 
     def playable(self):
@@ -797,7 +823,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
             served = {x["id"]: x for x in pb.get("subtitles", [])}
             for sid, fmt in sorted(formats.items(), key=lambda x: str(x[0])):
                 want = SERVED_FORM.get(fmt)
-                if want is None or delivery == "file":
+                if want is None or delivery == "file" or (delivery == CAPABILITIES and pb["protocol"] == "file"):
                     continue
                 got = served.get(sid)
                 have = (got["form"], bool(got.get("ass"))) if got else None
@@ -853,10 +879,10 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 if not (a.status == 400 and self.carrier.carried(a) and a.problem_type() == "invalid-request"):
                     bad.append("%s: %s" % (name, a.short()))
             if bad:
-                raise Fail("expected a signed 400 invalid-request for:\n" + "\n".join(bad))
-            return "%d malformed plays (the 400s of vectors/v0/playing.json and the carrier's play cases, for %s) refused with a signed 400" % (len(forms), k)
-        self.check("PB1", "MSFP Media playing 2.1, 2.2, 2.7, 6; MSFP Media video 5.1; playback 2, 8", "play with a malformed member, delivery or purpose: "
-                   "the signed 400 invalid-request", bad_bodies)
+                raise Fail(self.said("expected a signed 400 invalid-request for:\n") + "\n".join(bad))
+            return self.said("%d malformed plays (the 400s of vectors/v0/playing.json and the carrier's play cases, for %s) refused with a signed 400") % (len(forms), k)
+        self.check("PB1", "MSFP Media playing 2.1, 2.2, 2.7, 6; MSFP Media video 5.1; playback 2, 8", self.said("play with a malformed member, delivery or purpose: "
+                   "the signed 400 invalid-request"), bad_bodies)
 
         def not_held():
             title()
@@ -865,8 +891,8 @@ class MediaChecks(StreamChecks, RevisionChecks):
             if a.status == 200:
                 self.stop(a.json)
             self.carrier.expect(a, 404, "not-found")
-            return "signed 404 not-found for %s" % k
-        self.check("PB2", "MSFP Media playing 2.2", "play of a key the server doesn't offer: a signed 404", not_held)
+            return self.said("signed 404 not-found for %s") % k
+        self.check("PB2", "MSFP Media playing 2.2", self.said("play of a key the server doesn't offer: a signed 404"), not_held)
 
         def plain():
             k = title()
@@ -881,9 +907,9 @@ class MediaChecks(StreamChecks, RevisionChecks):
             return "%s: %s over %s, etag %s as the catalog's, %d subtitle track(s) served apart, %d font(s); no URL, " \
                    "every URL built from the ticket" % (pb["id"], pb["method"], pb["protocol"], pb["etag"],
                                                         len(pb.get("subtitles", [])), pb.get("fontCount", 0))
-        if not self.check("PB3", "MSFP Media playing 2.3; MSFP Media fetching 1; MSFP Media video 5.3, 5.4", "play: 200 signed, the playback object in its "
+        if not self.check("PB3", "MSFP Media playing 2.3; MSFP Media fetching 1; MSFP Media video 5.3, 5.4", self.said("play: 200 signed, the playback object in its "
                           "forms, no URLs (built from the ticket), its etag and tracks the catalog's, MSFP Media video 5.4's "
-                          "formats in their forms", plain) and "url" not in st.get("pb", {}):
+                          "formats in their forms"), plain) and "url" not in st.get("pb", {}):
             self.stop(st.get("pb"))
             return
 
@@ -940,9 +966,9 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 self.stop(a.json)
             self.carrier.expect(a, 404)
             if a.problem_type() != "gone":
-                raise Fail("%s, gone in T9: a signed 404 %s, not gone (MSFP Media playing 2.2 step 3, base 4: gone for "
-                           "a title it held for this caller)" % (keys[0], a.problem_type()))
-            return "%s, gone in T9: a signed 404 gone" % keys[0]
+                raise Fail(self.said("%s, gone in T9: a signed 404 %s, not gone (MSFP Media playing 2.2 step 3, base 4: gone for "
+                                     "a title it held for this caller)") % (keys[0], a.problem_type()))
+            return self.said("%s, gone in T9: a signed 404 gone") % keys[0]
         self.check("PB27", "MSFP Media playing 2.2, base 4", "play of a title the server no longer holds: 404 gone", gone,
                    level="SHOULD")
 
@@ -1116,11 +1142,13 @@ class MediaChecks(StreamChecks, RevisionChecks):
     def limit_checks(self, k):
         Fail, Skip = _x()
         lim = self.carrier.limits()
-        refusal = "%d %s" % self.carrier.limit_refusal
+        refusal = self.refusal_said()
 
         def over():
             if lim is None or not is_int(lim.get("streams")):
                 raise Skip("the server sends no limits")
+            if self.carrier.limit_refusal is None:
+                raise Skip("the carrier states no refusal over its limits")
             n = lim["streams"]
             if n > 4:
                 raise Skip("streams is %d: the suite starts at most 4 playbacks" % n)
@@ -1133,7 +1161,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 a = self.play(self.stream_body(k))
                 if a.status == 200:
                     live.append(a.json)
-                    raise Fail("play number %d of a pairing whose streams is %d was answered 200" % (n + 1, n))
+                    raise Fail(self.said("play number %d of a pairing whose streams is %d was answered 200") % (n + 1, n))
                 if a.status == 503:
                     self.carrier.expect(a, 503, "server-busy")
                     return (PASS, "the %d+1th play: 503 server-busy (it needed a transcode)" % n)
@@ -1142,7 +1170,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
             finally:
                 for j in live:
                     self.stop(j)
-        self.check("PB10", "MSFP Media playing 2.2, 2.5; playback 2, 6", "past the pairing's streams: 409 stream-limit-reached", over)
+        self.check("PB10", "MSFP Media playing 2.2, 2.5; playback 2, 6", self.said("past the pairing's streams: %s") % refusal, over)
 
         self.carrier.checks("limits", title=k)
 
@@ -1163,15 +1191,15 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 a = self.play(dict(body, replaces=first["id"]))
                 if a.status != 200:
                     raise Fail("a play replacing %s%s: %s (MSFP Media playing 2.2 step 8; playback 6: the two count as "
-                               "one)" % (first["id"], ", the pairing's %d streams all in use" % n if n else "", a.short()))
+                               "one)" % (first["id"], self.said(", the pairing's %d streams all in use") % n if n else "", a.short()))
                 self.carrier.expect(a, 200)
                 live.append(a.json)
                 bad = []
                 r = c.call("progress", {"id": first["id"]})
                 self.carrier.seen(r)
                 if r.status != 410 or not self.carrier.carried(r):
-                    bad.append("progress of the replaced playback: %s, not a signed 410 (MSFP Media playing 2.3, 5: it "
-                               "ends when the new one is answered 200)" % r.short())
+                    bad.append(self.said("progress of the replaced playback: %s, not a signed 410 (MSFP Media playing 2.3, 5: it "
+                                         "ends when the new one is answered 200)") % r.short())
                 s, _, _ = c.get(first["url"], [("Range", "bytes=0-0")] if first["protocol"] == "file" else ())
                 if s != 404:
                     bad.append("the replaced playback's ticket: %d, not 404 (MSFP Media playing 5: it stops at once)" % s)
@@ -1194,7 +1222,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 if bad:
                     raise Fail("\n".join(bad))
                 return "the replaced playback ended with the new one's 200%s; a replaces naming none ignored" % (
-                    ", within the pairing's %d streams" % n if n else "")
+                    self.said(", within the pairing's %d streams") % n if n else "")
             finally:
                 for j in live:
                     self.stop(j)

@@ -27,6 +27,7 @@ DELIVERY_METHOD = {"file": "direct", "remux": "remux", "transcode": "transcode"}
 PROGRESS_LOW, PROGRESS_HIGH, PROGRESS_DEFAULT = 45, 120, 60   # progressSeconds (MSFP Media playing 2.3, 3)
 DELIVERIES = ("file", "remux", "transcode")
 STREAM_NAME = {"hls": "master.m3u8", "file": "file"}
+CAPABILITIES = "capabilities"    # as delivery: a play with a capability list (MSFP Media playing 2.8)
 
 
 class Refused(ValueError):
@@ -50,7 +51,9 @@ def keep_play_answer(o, root, delivery=None, catalog_etag=None, purpose=None, pa
     pictures/ base; each font), a dict in the vectors' order, with
     readTitleAgain when the etag isn't the catalog's; raises Refused when
     it sends stop and gives up. Answers carry no URL (proposal 17): any
-    member it doesn't define, a url among them, is ignored."""
+    member it doesn't define, a url among them, is ignored. delivery
+    CAPABILITIES: the request carried a capability list (playing 2.8),
+    and the source picked the delivery its method says."""
     if not isinstance(o, dict):
         raise Refused("not a JSON object")
 
@@ -71,6 +74,8 @@ def keep_play_answer(o, root, delivery=None, catalog_etag=None, purpose=None, pa
     if proto not in ("hls", "file"):
         raise Refused("protocol %s isn't hls or file" % _show(proto))
     want = {None: "hls", "": "hls", "file": "file", "remux": "hls", "transcode": "hls"}.get(delivery, "hls")
+    if delivery == CAPABILITIES:
+        want = "file" if o.get("method") == "direct" else "hls"     # with capabilities: file with direct, else hls
     if proto != want:
         raise Refused("protocol %s for delivery %s: %s only" % (proto, _show(delivery or ""), want))
     out["protocol"] = proto

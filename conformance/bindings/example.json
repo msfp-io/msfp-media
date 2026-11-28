@@ -1,0 +1,20 @@
+{
+ "msfpMediaBinding": 0,
+ "name": "Example Media Server",
+ "base": "https://media.example.org/api",
+ "headers": {"Authorization": {"env": "EXAMPLE_TOKEN", "prefix": "Bearer "}},
+ "calls": {
+  "libraries": {"method": "POST", "path": "/media/libraries"},
+  "titles": {"method": "POST", "path": "/media/titles"},
+  "image": {"method": "POST", "path": "/media/image"},
+  "play": {"method": "POST", "path": "/playback"},
+  "progress": {"method": "POST", "path": "/playback/{id}/progress", "idInBody": false},
+  "stop": {"method": "POST", "path": "/playback/{id}/stop", "idInBody": false},
+  "previews": {"method": "POST", "path": "/media/previews"}
+ },
+ "streamRoot": "https://media.example.org/stream/",
+ "parts": ["video"],
+ "capabilities": true,
+ "limits": {"streams": 3, "transcodes": 1, "downloads": 2, "downloadsPerDay": 10},
+ "limitRefusal": {"status": 409, "type": "too-many-streams"}
+}
