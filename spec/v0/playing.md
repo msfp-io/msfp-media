@@ -590,8 +590,10 @@ by field:
     enhancement ([video section 3.6](video.md#36-colour-and-dynamic-range)), and
     a device that ignores it still plays the base. The entry's `hdr`
     says only which enhancements a converted stream keeps (step 3);
-  - with `dv`: its profile is one of the entry's `dv`, or its
-    `dv.compatibility` isn't 0 and its base matches without it;
+  - a stream with `dv` (Dolby Vision): its profile is one of the
+    entry's `dv`, or its `dv.compatibility` isn't 0 and its base matches
+    without it; a stream without `dv` is never affected by the entry's
+    `dv`;
   - it isn't `interlaced`, or the entry says `interlaced`; the copy has
     no `threeD`, or the entry lists it.
 - **The audio track** chosen matches an audio entry when the entry's
