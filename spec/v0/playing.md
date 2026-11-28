@@ -540,7 +540,7 @@ Video entry: one codec, and how far the device plays it.
 | `maxFps` | string, optional | the highest frame rate, `"<num>/<den>"` as a stream's `fps`; absent: no bound |
 | `maxBitDepth` | integer, optional | 1 to 16; absent: 8 |
 | `transfers` | array of integer, optional | the H.273 transfer characteristics it shows, as a stream's `colour.transfer` (1, 14, 15, 16, 18…), at most 16; absent: standard range only (1, 6, 14, 15) |
-| `hdr` | array of string, optional | the `hdr` tokens it shows (`hdr10plus`); at most 8 |
+| `hdr` | array of string, optional | the `hdr` tokens it shows (`hdr10plus`), kept when the source converts the stream; never stops a match; at most 8 |
 | `dv` | array of integer, optional | the Dolby Vision profiles it decodes, 0 to 127 (`[5, 8]`); at most 16; absent: none |
 | `interlaced` | boolean, optional | `true`: it plays an interlaced picture; absent: it doesn't |
 | `maxRefFrames` | integer, optional | on an `h264` entry only: the most reference frames it plays, 1 to 16; absent: no bound |
@@ -585,9 +585,11 @@ by field:
   - its `width` and `height` are within `maxWidth` and `maxHeight`, its
     `fps` within `maxFps`, its `bitDepth` (8 when absent) within
     `maxBitDepth`, its `refFrames` within `maxRefFrames`;
-  - its `colour.transfer` (1 when absent) is one of `transfers`; every
-    token of its `hdr` is in the entry's `hdr`, or the stream plays
-    without it (an enhancement the device ignores still plays its base);
+  - its `colour.transfer` (1 when absent) is one of `transfers`.
+    `hdr` never stops a match: what a stream's `hdr` holds is an
+    enhancement ([video section 3.6](video.md#36-colour-and-dynamic-range)), and
+    a device that ignores it still plays the base. The entry's `hdr`
+    says only which enhancements a converted stream keeps (step 3);
   - with `dv`: its profile is one of the entry's `dv`, or its
     `dv.compatibility` isn't 0 and its base matches without it;
   - it isn't `interlaced`, or the entry says `interlaced`; the copy has
@@ -631,8 +633,9 @@ order:
    converted to a codec of the list the source encodes, within that
    entry's limits, the cap of step 6, and the targets of section 2.7
    (a height of its steps, never scaled up; `range` `keep` only when
-   the entry's `transfers` hold the copy's; at most the entry's
-   `maxChannels`, as 2, 6 or 8);
+   the entry's `transfers` hold the copy's; an enhancement of the
+   copy's `hdr` kept only when the entry's `hdr` lists it; at most the
+   entry's `maxChannels`, as 2, 6 or 8);
 4. the baseline (section 2.7), which every caller plays, whatever its
    list, within the cap as section 2.7 says.
 
