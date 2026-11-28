@@ -545,7 +545,7 @@ Video entry: one codec, and how far the device plays it.
 | `hdr` | array of string, optional | the `hdr` tokens it shows (`hdr10plus`), kept when the source converts the stream; never stops a match; at most 8 |
 | `dv` | array of integer, optional | the Dolby Vision profiles it decodes, 0 to 127 (`[5, 8]`); at most 16; absent: none |
 | `interlaced` | boolean, optional | `true`: it plays an interlaced picture; absent: it doesn't |
-| `maxRefFrames` | integer, optional | on an `h264` entry only: the most reference frames it plays, 1 to 16; absent: no bound |
+| `maxRefFrames` | integer, optional | on an `h264` entry only (on another, refused: `400`): the most reference frames it plays, 1 to 16; absent: no bound |
 | `threeD` | array of string, optional | the `threeD` layouts it shows; at most 8; absent: 2D only |
 
 Audio entry: one codec, and how far the device plays it.
@@ -563,7 +563,8 @@ Audio entry: one codec, and how far the device plays it.
 isn't an object, a member of the wrong JSON type, a list past its
 bound, an entry without `codec`, an entry without `codecs` (or with
 none in it) whose codec requires them (`h264`, `hevc`, `av1`, `vp9`;
-`aac`, `dts`), a number out of its range, and a value that isn't of
+`aac`, `dts`), a `maxRefFrames` on an entry that isn't `h264`, a
+number out of its range, and a value that isn't of
 its form (a token, a media type, a `codecs` string of
 [video section 3.5](video.md#35-names), an `fps` fraction). A value of
 the right form it doesn't know (a codec, a media type, a `threeD`

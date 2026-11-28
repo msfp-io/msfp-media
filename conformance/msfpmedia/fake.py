@@ -129,6 +129,8 @@ def read_capabilities(o, faults=()):
         if "interlaced" in e and not isinstance(e["interlaced"], bool):
             raise CapsRefused("interlaced")
         _int(e, "maxRefFrames", 1, 16)
+        if "maxRefFrames" in e and e["codec"] != "h264" and "capreframes" not in faults:
+            raise CapsRefused("maxRefFrames on an entry that isn't h264")
         _list(e, "threeD", 8, _formed(token, "token"))
 
     def audio(e):

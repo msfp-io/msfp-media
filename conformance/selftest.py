@@ -50,7 +50,8 @@ FAULTS = {
     "capmethod": ["CP4"],           # a capability list the file matches answered with a remux (MSFP Media playing 2.8)
     "capproto": ["CP4", "CP9"],     # a capability list answered direct over hls (MSFP Media playing 2.3)
     "capsloose": ["CP2"],           # capability lists out of 2.8's forms accepted (MSFP Media playing 2.8)
-    "capcodecs": ["CP2"],           # an h264 or aac entry without codecs accepted (MSFP Media playing 2.8)
+    "capcodecs": ["CP2"],
+    "capreframes": ["CP2"],         # maxRefFrames on an hevc entry accepted (MSFP Media playing 2.8)           # an h264 or aac entry without codecs accepted (MSFP Media playing 2.8)
     "capvideolimits": ["CP10"],     # a list's video limits ignored, the codec alone matched (MSFP Media playing 2.8)
     "capaudiolimits": ["CP11"],     # a list's audio limits ignored (MSFP Media playing 2.8)
     "capeither": ["CP12"],          # the first entry of a codec alone read, not either of two (MSFP Media playing 2.8)

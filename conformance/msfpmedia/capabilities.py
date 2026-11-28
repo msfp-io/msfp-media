@@ -356,6 +356,7 @@ class CapabilityChecks:
                      ("17 dv profiles", {"video": [dict(V, dv=[8] * 17)]}),                              # "at most 16"
                      ("interlaced a string", {"video": [dict(H, interlaced="yes")]}),
                      ("maxRefFrames 17", {"video": [dict(H, maxRefFrames=17)]}),                         # "1 to 16"
+                     ("maxRefFrames on an hevc entry", {"video": [dict(V, maxRefFrames=4)]}),            # "on an h264 entry only"
                      ("an audio entry without codec", {"audio": [{"maxChannels": 2}]}),
                      ("an aac entry without codecs", {"audio": [{"codec": "aac", "maxChannels": 2}]}),
                      ("a dts entry without codecs", {"audio": [{"codec": "dts", "maxChannels": 6}]}),

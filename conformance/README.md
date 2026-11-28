@@ -196,7 +196,7 @@ either method passes, and the detail says so.
 | ID | Section | What |
 |----|---------|------|
 | CP1 | MSFP Media playing 2.2, 2.8 | a carrier that doesn't take the list (`capabilities` absent or `false`): a well-formed list refused with `400` |
-| CP2 | MSFP Media playing 2.8, 2.2, 6 | a list out of 2.8's forms and bounds (types, the tables' "at most" counts and ranges, an entry without `codec`, an `h264`, `hevc`, `av1`, `vp9`, `aac` or `dts` entry without `codecs` or with none in it, values out of form), or with `delivery`, `mediaType`, `transcode` or another purpose than `play`: `400 invalid-request` |
+| CP2 | MSFP Media playing 2.8, 2.2, 6 | a list out of 2.8's forms and bounds (types, the tables' "at most" counts and ranges, an entry without `codec`, an `h264`, `hevc`, `av1`, `vp9`, `aac` or `dts` entry without `codecs` or with none in it, `maxRefFrames` on an entry that isn't `h264`, values out of form), or with `delivery`, `mediaType`, `transcode` or another purpose than `play`: `400 invalid-request` |
 | CP3 | MSFP Media playing 2.8; MSFP Media base 3 | unknown values of the right form are hints: ignored, matching nothing; the baseline |
 | CP4 | MSFP Media playing 2.8, 2.3, 2.2 | a list every field of the copy matches: `file` (`direct`) when the source serves the file, never when it refuses it (asked again with `maxBitrateKbps` below the copy's rate) |
 | CP5 | MSFP Media playing 2.8 | the streams match, no container, a segment format listed: `remux`, when the source makes it |
