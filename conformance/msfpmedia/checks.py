@@ -73,30 +73,49 @@ def _avc_within(codecs):
     return bool(m) and int(m.group(2), 16) in (66, 77, 100) and 10 <= int(m.group(3), 16) <= 41
 
 
-def baseline_outside(cp, audio_id, video):
-    """MSFP Media playing 2.7: why the copy's streams aren't within the baseline (H.264
-    at most High and level 4.1, 8-bit, progressive, H.273 1/1/1; AAC-LC, at
-    most 2 channels and 48 kHz), or "" when they are. A fact the copy
-    doesn't state isn't known to be within."""
-    why = []
+def baseline_facts(cp, audio_id, video):
+    """MSFP Media playing 2.7: (why the copy's streams aren't within the
+    baseline, the facts the listing leaves out that would decide it), two
+    lists. The baseline: H.264 at most High and level 4.1, 8-bit,
+    progressive, H.273 1/1/1; AAC-LC, at most 2 channels and 48 kHz; for a
+    copy with no video (an extra's theme song, a track), AAC alone.
+    Absent bitDepth reads 8 and absent colour.transfer 1, as playing 2.8
+    reads them; another fact absent (codecs, primaries, matrix, channels,
+    sampleRate) has no default: the suite can't tell, and doesn't fail."""
+    why, unknown = [], []
     v = cp.get("video") if isinstance(cp.get("video"), dict) else None
     if video and v:
         col = v.get("colour") if isinstance(v.get("colour"), dict) else {}
-        if v.get("codec") != "h264" or not _avc_within(v.get("codecs")):
+        if v.get("codec") != "h264" or (v.get("codecs") and not _avc_within(v.get("codecs"))):
             why.append("video %s %s" % (v.get("codec"), v.get("codecs") or "(no codecs)"))
-        elif v.get("bitDepth") != 8 or v.get("interlaced") is True:
+        elif v.get("bitDepth", 8) != 8 or v.get("interlaced") is True:
             why.append("video of %s bits%s" % (v.get("bitDepth"), ", interlaced" if v.get("interlaced") else ""))
-        elif (col.get("primaries"), col.get("transfer"), col.get("matrix")) != (1, 1, 1):
+        elif any(f in col and col[f] != 1 for f in ("primaries", "matrix")) or col.get("transfer", 1) != 1:
             why.append("video colour %s, not BT.709 (1/1/1)" % dumps(col).decode())
+        else:
+            unknown += ["video %s" % f for f in ("codecs",) if not v.get("codecs")]
+            unknown += ["colour.%s" % f for f in ("primaries", "matrix") if f not in col]
     tracks = [t for t in cp.get("audioTracks") or [] if isinstance(t, dict)]
     t = next((x for x in tracks if x.get("id") == audio_id), None) or next(
         (x for x in tracks if x.get("default") is True), tracks[0] if tracks else None)
-    if t is not None and not (t.get("codec") == "aac" and t.get("codecs") == "mp4a.40.2"
-                              and is_int(t.get("channels")) and 1 <= t["channels"] <= 2
-                              and is_int(t.get("sampleRate")) and 1 <= t["sampleRate"] <= 48000):
-        why.append("audio %s %s, %s channel(s), %s Hz" % (t.get("id"), t.get("codecs") or t.get("codec"),
-                                                         t.get("channels"), t.get("sampleRate")))
-    return "; ".join(why)
+    if t is None and not tracks and isinstance(cp.get("codec"), str):
+        t = dict((k, cp[k]) for k in ("codec", "codecs", "channels", "sampleRate") if k in cp)   # a track's copy (music 3.3)
+        t["id"] = "the copy's audio"
+    if t is not None:
+        if t.get("codec") != "aac" or ("codecs" in t and t["codecs"] != "mp4a.40.2") \
+                or (is_int(t.get("channels")) and not 1 <= t["channels"] <= 2) \
+                or (is_int(t.get("sampleRate")) and not 1 <= t["sampleRate"] <= 48000):
+            why.append("audio %s %s, %s channel(s), %s Hz" % (t.get("id"), t.get("codecs") or t.get("codec"),
+                                                             t.get("channels"), t.get("sampleRate")))
+        else:
+            unknown += ["audio %s" % f for f in ("codecs", "channels", "sampleRate") if f not in t]
+    return why, unknown
+
+
+def baseline_outside(cp, audio_id, video):
+    """Why the copy isn't within the baseline (baseline_facts), "" when it
+    is or the listing can't tell."""
+    return "; ".join(baseline_facts(cp, audio_id, video)[0])
 
 
 def parts_of(cp):
@@ -938,7 +957,10 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 raise Fail("without delivery, method %s of a copy whose %s (MSFP Media playing 2.6, 2.7: left unchanged only when "
                            "already within the baseline, H.264 High 4.1 8-bit SDR BT.709 and AAC-LC stereo 48 kHz; a "
                            "transcode otherwise)" % (j.get("method"), why))
+            unknown = [] if why else baseline_facts(cp, j.get("audioTrack"), bool(video_key(st["key"])))[1]
             return "%s over hls (%s)" % (j.get("method"), "the copy is outside the baseline: %s" % why if why
+                                         else "the listing leaves out %s: can't tell whether the copy is within the "
+                                              "baseline, either method allowed" % ", ".join(unknown) if unknown
                                          else "the copy is within the baseline")
         self.check("PB4", "MSFP Media playing 2.6, 2.7; MSFP Media video 5.1; MSFP Media music 5", "play without delivery: the baseline, complete HLS, "
                    "its picture defined (left as it is only when already within it)", nothing_said)

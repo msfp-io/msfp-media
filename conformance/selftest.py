@@ -15,8 +15,8 @@
    CP1 must pass, the other CP checks skip; L1, L4 and T1 pass, L5 (bad
    bodies) skips.
 5. The same run as part 3 against the fake with deliberate faults
-   (FAULTS): the checks aimed at each fault must fail, so the suite is
-   seen to catch what it checks.
+   (FAULTS), each fault in a run of its own: the checks aimed at it must
+   fail, so the suite is seen to catch what it checks.
 
 MSFP's suite runs the same checks in peer mode, through its signed calls,
 and its self-test runs them against its fake server (msfp-spec,
@@ -49,12 +49,20 @@ ALLOWED_SKIPS = {
 FAULTS = {
     "capmethod": ["CP4"],           # a capability list the file matches answered with a remux (MSFP Media playing 2.8)
     "capproto": ["CP4", "CP9"],     # a capability list answered direct over hls (MSFP Media playing 2.3)
-    "capbaseline": ["CP7"],         # an empty capability list answered with the file (MSFP Media playing 2.8, 2.7)
     "capsloose": ["CP2"],           # capability lists out of 2.8's forms accepted (MSFP Media playing 2.8)
+    "capvideolimits": ["CP10"],     # a list's video limits ignored, the codec alone matched (MSFP Media playing 2.8)
+    "capaudiolimits": ["CP11"],     # a list's audio limits ignored (MSFP Media playing 2.8)
+    "capeither": ["CP12"],          # the first entry of a codec alone read, not either of two (MSFP Media playing 2.8)
+    "capcontainer": ["CP13"],       # audio/mp4 not the same container as video/mp4 (MSFP Media playing 2.8, video 3.5)
+    "capparts": ["CP14"],           # the file of a copy of several parts picked from a list (MSFP Media playing 2.8)
+    "capdv": ["CP15"],              # Dolby Vision ignored: a profile unlisted, compatibility 0, matched (MSFP Media playing 2.8)
+    "capcap": ["CP4", "CP8"],       # the cap ignored by a list: the file it refuses as delivery file given (MSFP Media playing 2.8)
+    "captranscode": ["CP6"],        # a stream converted to a codec the list doesn't name (MSFP Media playing 2.8 step 3)
+    "musicbaseline": ["CP16"],      # a track's FLAC left unchanged as the baseline (MSFP Media playing 2.7, music 5)
+    "capbaseline": ["CP7"],         # an empty capability list answered with the file (MSFP Media playing 2.8, 2.7)
     "progress": ["PB5"],            # progress of a playback that isn't live answered 200 (MSFP Media playing 5)
     "query": ["M4"],                # a media URL served with a query string (MSFP Media fetching 2)
 }
-
 BAD_BINDINGS = [
     ("no version", {"msfpMediaBinding": None}, "msfpMediaBinding"),
     ("a typo", {"stramRoot": "x"}, "stramRoot: not a member"),
@@ -160,25 +168,27 @@ def main():
     report, took = end_to_end(o.v, capabilities=False, skip="I,PB,M,F,PV,MU", libraries_get=True)
     status = {r.id: r.status for r in report.results}
     want = dict({"L1": "pass", "L4": "pass", "L5": "skip", "T1": "pass"},
-                **{"CP%d" % i: "pass" if i == 1 else "skip" for i in range(1, 10)})
+                **{"CP%d" % i: "pass" if i == 1 else "skip" for i in range(1, 17)})
     wrong = [cid for cid in sorted(want) if status.get(cid) != want[cid]]
     if wrong:
         print("the fake as a carrier without the capability list, libraries over GET: %s" % ", ".join(
             "%s %s" % (c, status.get(c)) for c in wrong))
         return 1
-    print("as a carrier without the capability list, libraries over GET: CP1 passed, CP2 to CP9 skipped; L1, L4, T1 "
+    print("as a carrier without the capability list, libraries over GET: CP1 passed, the other CP checks skipped; L1, L4, T1 "
           "passed, L5 skipped (no body over GET) (%.0f s)" % took)
     if o.quick:
         return 0
-    report, took = end_to_end(o.v, faults=list(FAULTS))
-    status = {r.id: r.status for r in report.results}
-    missed = ["%s (fault %s): %s" % (cid, f, status.get(cid, "not run")) for f, ids in FAULTS.items() for cid in ids
-              if status.get(cid) != "fail"]
+    missed, took = [], 0.0
+    for f, ids in FAULTS.items():       # each fault in a run of its own: no fault hides another
+        report, s = end_to_end(o.v, faults=[f])
+        took += s
+        status = {r.id: r.status for r in report.results}
+        missed += ["%s (fault %s): %s" % (cid, f, status.get(cid, "not run")) for cid in ids if status.get(cid) != "fail"]
     if missed:
         print("the fake with deliberate faults: these checks should have failed and didn't:\n" + "\n".join(missed))
         return 1
-    print("with %d deliberate faults in the fake, the %d checks aimed at them all failed (%d checks in %.0f s)" % (
-        len(FAULTS), sum(len(v) for v in FAULTS.values()), len(report.results), took))
+    print("with %d deliberate faults in the fake, each in a run of its own, the %d checks aimed at them all failed "
+          "(%.0f s in all)" % (len(FAULTS), sum(len(v) for v in FAULTS.values()), took))
     return 0
 
 

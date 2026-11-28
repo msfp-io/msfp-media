@@ -39,7 +39,7 @@ TEXTS = ("subrip", "webvtt", "mov_text", "ttml", "ass", "ssa")
 LIMIT_REFUSAL = (409, "too-many-playbacks")     # its own refusal over its limits (MSFP Media base 4: a carrier's)
 _CODECS = re.compile(r"[A-Za-z0-9.+-]{1,64}")
 _AVC = re.compile(r"(avc1|avc3)\.([0-9A-Fa-f]{2})[0-9A-Fa-f]{2}([0-9A-Fa-f]{2})")
-SAME_CONTAINER = ("mp4", "matroska", "mp2t", "webm", "ogg")
+SAME_CONTAINER = ("mp4", "matroska", "mp2t", "webm", "ogg", "3gpp", "3gpp2")   # video 3.5's pairs
 
 
 def problem(status, typ, title, **extra):
@@ -140,11 +140,19 @@ def _codecs_match(have, entry):
     return False
 
 
-def video_matches(cp, caps):
+def video_matches(cp, caps, faults=()):
+    """The copy's video stream against the list's video entries (2.8):
+    any entry of its codec it matches (either of two)."""
     v = cp.get("video")
+    seen = False
     for e in caps.get("video") or []:
         if e["codec"] != v.get("codec"):
             continue
+        if seen and "capeither" in faults:
+            break                   # the fault: the first entry of the codec alone decides
+        seen = True
+        if "capvideolimits" in faults:
+            return True             # the fault: the codec alone, no limit read
         if "codecs" in e and not (v.get("codecs") and _codecs_match(v["codecs"], e["codecs"])):
             continue
         if v.get("codec") in ("h264", "hevc", "av1", "vp9") and not v.get("codecs"):
@@ -157,6 +165,9 @@ def video_matches(cp, caps):
             continue
         if (v.get("colour") or {}).get("transfer", 1) not in e.get("transfers", (1, 6, 14, 15)):
             continue
+        dv = v.get("dv")
+        if dv and "capdv" not in faults and dv.get("profile") not in e.get("dv", ()) and dv.get("compatibility", 0) == 0:
+            continue                # Dolby Vision: its profile listed, or a compatible base (matching, as read here)
         if v.get("interlaced") and not e.get("interlaced"):
             continue
         if cp.get("threeD") and cp["threeD"] not in e.get("threeD", ()):
@@ -167,10 +178,16 @@ def video_matches(cp, caps):
     return False
 
 
-def audio_matches(track, caps):
+def audio_matches(track, caps, faults=()):
+    seen = False
     for e in caps.get("audio") or []:
         if e["codec"] != track.get("codec"):
             continue
+        if seen and "capeither" in faults:
+            break
+        seen = True
+        if "capaudiolimits" in faults:
+            return True
         if "codecs" in e and track.get("codecs") not in e["codecs"]:
             continue
         if track.get("channels", 2) > e.get("maxChannels", 2) or track.get("sampleRate", 0) > e.get("maxSampleRate", 10 ** 6) \
@@ -180,29 +197,56 @@ def audio_matches(track, caps):
     return False
 
 
-def _container(mt):
+def _container(mt, faults=()):
     top, sub = mt.split("/")
-    return sub if sub in SAME_CONTAINER else mt
+    return sub if sub in SAME_CONTAINER and "capcontainer" not in faults else mt
 
 
-def pick(caps, cp, track, cap):
-    """What this source picks (2.8): ("file", None), ("remux", segment
-    format), ("transcode", segment format) or ("baseline", None)."""
+ENCODES = {"h264": "avc1.640028", "hevc": "hvc1.1.6.L120.90", "aac": "mp4a.40.2", "ac3": "ac-3", "eac3": "ec-3"}
+
+
+def _target(entries, faults):
+    """The codecs string of the first entry's codec this source encodes, or None."""
+    for e in entries or []:
+        if e["codec"] in ENCODES:
+            got = next((s for s in e.get("codecs") or [] if s.split(".")[0] in ("avc1", "hvc1", "mp4a")), None)
+            return got or ENCODES[e["codec"]]
+    return None
+
+
+def pick(caps, cp, track, cap, faults=()):
+    """What this source picks (2.8): (delivery, segment format, codecs it
+    serves), delivery one of file, remux, transcode, baseline."""
     top = "video" if cp.get("video") else "audio"
     rate = cp["size"] * 8 / cp["durationMs"]
-    within = not cap or rate <= cap
-    vok = video_matches(cp, caps) if cp.get("video") else True
-    aok = audio_matches(track, caps) if track else True
-    files = {_container(x) for x in caps.get("files") or []}
-    if cp.get("parts", 1) < 2 and _container(cp["mediaType"]) in files and vok and aok and within:
-        return "file", None
+    within = not cap or rate <= cap or "capcap" in faults
+    vok = video_matches(cp, caps, faults) if cp.get("video") else True
+    aok = audio_matches(track, caps, faults) if track else True
+    files = {_container(x, faults) for x in caps.get("files") or []}
+    one = cp.get("parts", 1) < 2 or "capparts" in faults
+    if one and _container(cp["mediaType"], faults) in files and vok and aok and within:
+        return "file", None, None
     makes = [x for x in caps.get("segments") or [] if x in (top + "/mp4", top + "/mp2t")
              and not (x.endswith("mp2t") and track and track.get("codec") in ("flac", "dts"))]
     if vok and aok and makes and within:
-        return "remux", makes[0]
+        return "remux", makes[0], None
     if makes:
-        return "transcode", makes[0]
-    return "baseline", None
+        # Step 3: each stream that matches kept; each that doesn't converted to a codec of the list it encodes.
+        codecs = []
+        if cp.get("video"):
+            vc = cp["video"].get("codecs") if vok else _target(caps.get("video"), faults)
+            if vc is None:
+                return "baseline", None, None
+            codecs.append(vc)
+        if track:
+            ac = (track.get("codecs") or track.get("codec")) if aok else _target(caps.get("audio"), faults)
+            if ac is None:
+                return "baseline", None, None
+            if not aok and "captranscode" in faults:
+                ac = "ac-3" if ac != "ac-3" else "ec-3"     # the fault: a codec the list doesn't name
+            codecs.append(ac)
+        return "transcode", makes[0], codecs
+    return "baseline", None, None
 
 
 # ---- the source ----------------------------------------------------------------------------
@@ -258,6 +302,13 @@ class FakeSource:
             if previews:
                 c["previewLayout"] = dict(self.TRICKPLAY)
             return c
+        def dv_copy(cid, profile, compatibility, etag):
+            """A Dolby Vision copy (MSFP Media video 3.6): HEVC Main 10 in PQ, its dv profile and compatibility."""
+            c = copy(cid, 2160, etag)
+            c["video"] = {"codec": "hevc", "codecs": "hvc1.2.4.L150.90", "width": 3840, "height": 2160, "bitDepth": 10,
+                          "colour": {"primaries": 9, "transfer": 16, "matrix": 9}, "fps": "24000/1001",
+                          "dv": {"profile": profile, "level": 6, "compatibility": compatibility}}
+            return c
         film = [copy("v_Kd8sQ2", 1080, "f550a", ("en", "fr"), (("en", "subrip"), ("fr", "hdmv_pgs_subtitle"), ("en", "ass")),
                      True),
                 copy("v_Pz4nW7", 720, "f550b", ("en", "fr")),
@@ -269,6 +320,7 @@ class FakeSource:
             "movie/tmdb/550/x/Th9sW2": {"library": L0, "extraType": "themesong",
                                         "copies": [copy("x_2", 0, "x550t", duration=60000, video=False)]},
             "movie/tmdb/603": {"library": L0, "copies": [copy("v_Mx1", 1080, "f603")]},
+            "movie/tmdb/27205": {"library": L0, "copies": [dv_copy("d_8", 8, 1, "dv8"), dv_copy("d_5", 5, 0, "dv5")]},
             "movie/local/q3Zp0Lw8": {"library": L0, "name": "Summer 2019", "year": 2019, "image": True,
                                      "copies": [copy("h_1", 720, "loc1", duration=600000)]},
             "series/tmdb/1399": {"library": L1},
@@ -536,6 +588,12 @@ class FakeSource:
         return track is None or (track.get("codec") == "aac" and track.get("codecs") == "mp4a.40.2"
                                  and 1 <= track.get("channels", 0) <= 2 and 1 <= track.get("sampleRate", 0) <= 48000)
 
+    def _baseline(self, cp, audio):
+        """The baseline's method (2.7): left unchanged only within it."""
+        if "musicbaseline" in self.faults and not cp.get("video"):
+            return "remux"                  # the fault: a track's FLAC left as it is
+        return "remux" if self._within(cp, audio) else "transcode"
+
     @staticmethod
     def _default_audio(cp, asked):
         tracks = cp.get("audioTracks") or []
@@ -593,23 +651,26 @@ class FakeSource:
         if tr.get("videoCodec") == "copy" and "burnSubtitle" in tr:
             return 409, target
         audio = self._default_audio(cp, j.get("audioTrack"))
+        cap = min([x for x in (j.get("maxBitrateKbps", 0), lim["bitrateKbps"]) if x] or [0])
+        served_codecs = None
+        if delivery in ("file", "remux") and cap and cp["size"] * 8 / cp["durationMs"] > cap:
+            return 409, refused             # bandwidth: the copy's overall rate above the cap (2.2 step 7)
         if delivery:
             method = {"file": "direct", "remux": "remux", "transcode": "transcode"}[delivery]
         elif "capabilities" in j:
-            cap = min([x for x in (j.get("maxBitrateKbps", 0), lim["bitrateKbps"]) if x] or [0])
             try:
-                got, _ = pick(j["capabilities"], cp, audio, cap)
+                got, _, served_codecs = pick(j["capabilities"], cp, audio, cap, self.faults)
             except (AttributeError, KeyError, TypeError, ValueError):
                 got = "baseline"            # only with the fault capsloose: a list out of its forms, read anyway
             method = {"file": "direct", "remux": "remux", "transcode": "transcode"}.get(got)
             if method is None:
-                method = "remux" if self._within(cp, audio) else "transcode"
+                method = self._baseline(cp, audio)
             if "capmethod" in self.faults and method == "direct":
                 method = "remux"            # the file matches, a remux served
             if "capbaseline" in self.faults and not j["capabilities"]:
                 method = "direct"           # nothing matches, the file served
         else:
-            method = "remux" if self._within(cp, audio) else "transcode"
+            method = self._baseline(cp, audio)
         takes = method == "transcode" and not (tr.get("videoCodec") == "copy" and tr.get("audioCodec") == "copy")
         if purpose == "play" and takes and \
                 sum(1 for p in mine if p.get("takes") and p["purpose"] == "play") >= lim["transcodes"]:
@@ -655,6 +716,7 @@ class FakeSource:
                                "copy": cp, "title": t, "queue": [e["title"] for e in queue if e],
                                "queueProto": [e["protocol"] if e else "" for e in queue], "proto": proto,
                                "renditions": out["audioRenditions"], "played": now, "kind": "playback",
+                               "codecs": served_codecs,
                                "subtitles": served, "fontCount": fonts,
                                "sheetCount": -(-layout["tileCount"] // (layout["columns"] * layout["rows"])) if layout else 0}
         if old is not None:
@@ -734,8 +796,8 @@ class FakeSource:
             lines.append('#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="%s",%sDEFAULT=%s,AUTOSELECT=YES,%sURI="%s.m3u8"' % (
                 a["id"], 'LANGUAGE="%s",' % a["language"] if a.get("language") else "", "YES" if i == 0 else "NO",
                 'CHANNELS="%d",' % a["channels"] if a.get("channels") else "", a["id"]))
-        lines.append('#EXT-X-STREAM-INF:BANDWIDTH=5000000,CODECS="avc1.640028,mp4a.40.2",RESOLUTION=1920x1080%s' % (
-            ',AUDIO="audio"' if audio else ""))
+        lines.append('#EXT-X-STREAM-INF:BANDWIDTH=5000000,CODECS="%s",RESOLUTION=1920x1080%s' % (
+            ",".join(p.get("codecs") or ("avc1.640028", "mp4a.40.2")), ',AUDIO="audio"' if audio else ""))
         lines.append("v0.m3u8")
         return ("\n".join(lines) + "\n").encode()
 

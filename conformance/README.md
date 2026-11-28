@@ -185,19 +185,33 @@ of `delivery`; the source picks the delivery and says which in
 `method`. The checks test only what [playing 2.8](../spec/v0/playing.md#28-the-capability-list)
 (with 2.2 step 1, 2.3 and 2.5) says the source does. Where 2.8 says "the
 first it can make", the check first asks for that delivery explicitly,
-and expects the list's answer to pick it only when the source served it.
+and expects the list's answer to pick it only when the source served it,
+and never when it refused it; a `503` then fails, since no transcode is
+needed. Where the source picks a transcode, the check reads the master
+playlist's `CODECS`: each converted stream must be of a codec of the
+list (step 3), or the whole the baseline (step 4). Facts the listing
+leaves out (`bitDepth` reads 8 and `colour.transfer` 1, as 2.8 reads
+them; others have no default) can't be judged against the baseline:
+either method passes, and the detail says so.
 
 | ID | Section | What |
 |----|---------|------|
 | CP1 | MSFP Media playing 2.2, 2.8 | a carrier that doesn't take the list (`capabilities` absent or `false`): a well-formed list refused with `400` |
-| CP2 | MSFP Media playing 2.8, 2.2, 6 | a list out of 2.8's forms (types, bounds, ranges, an entry without `codec`, values out of form), or with `delivery`, `mediaType`, `transcode` or another purpose than `play`: `400 invalid-request` |
+| CP2 | MSFP Media playing 2.8, 2.2, 6 | a list out of 2.8's forms and bounds (types, the tables' "at most" counts and ranges, an entry without `codec`, values out of form), or with `delivery`, `mediaType`, `transcode` or another purpose than `play`: `400 invalid-request` |
 | CP3 | MSFP Media playing 2.8; MSFP Media base 3 | unknown values of the right form are hints: ignored, matching nothing; the baseline |
-| CP4 | MSFP Media playing 2.8, 2.3 | a list every field of the copy matches: `file` (`direct`), when the source serves the file |
+| CP4 | MSFP Media playing 2.8, 2.3, 2.2 | a list every field of the copy matches: `file` (`direct`) when the source serves the file, never when it refuses it (asked again with `maxBitrateKbps` below the copy's rate) |
 | CP5 | MSFP Media playing 2.8 | the streams match, no container, a segment format listed: `remux`, when the source makes it |
-| CP6 | MSFP Media playing 2.8 | the audio track matches no entry: neither the file nor a remux (a transcode, or the baseline) |
+| CP6 | MSFP Media playing 2.8 | the audio track matches no entry: neither the file nor a remux; a transcode to the list's codecs, or the baseline |
 | CP7 | MSFP Media playing 2.8, 2.7 | a list that matches nothing (`{}`): the baseline |
-| CP8 | MSFP Media playing 2.8, 2.2 | `maxBitrateKbps` below the copy's overall rate: neither the file nor a remux |
+| CP8 | MSFP Media playing 2.8, 2.2 | `maxBitrateKbps` below the copy's overall rate: neither the file nor a remux; a transcode to the list's codecs, or the baseline |
 | CP9 | MSFP Media playing 2.3, 2.5 | every answer to a list: `protocol` `file` exactly with `method` `direct`; never `delivery-refused` or `target-refused` |
+| CP10 | MSFP Media playing 2.8 | a video entry whose `maxHeight`, `maxWidth`, `maxFps`, `maxBitDepth`, or `codecs` level or profile is below the copy's: neither the file nor a remux |
+| CP11 | MSFP Media playing 2.8 | an audio entry whose `maxChannels`, `maxSampleRate` or `codecs` doesn't reach the track's: neither the file nor a remux |
+| CP12 | MSFP Media playing 2.8 | two entries of one codec, the first too low, the second matching: a stream matching either matches (the file) |
+| CP13 | MSFP Media playing 2.8; MSFP Media video 3.5 | `audio/<sub>` for a `video/<sub>` copy, for the registry's pairs (`mp4`, `matroska`, `webm`, `ogg`, `3gpp`, `3gpp2`, `mp2t`): the file matches |
+| CP14 | MSFP Media playing 2.8 | a copy of several parts: never the file from a list |
+| CP15 | MSFP Media playing 2.8 | Dolby Vision: a stream matches with its profile listed, or, without it, when its `dv.compatibility` isn't 0 and its base matches; with compatibility 0, not |
+| CP16 | MSFP Media playing 2.8, 2.7; MSFP Media music 5 | a track with a list that matches nothing: the baseline, AAC alone; a track's copy outside it (FLAC) never left unchanged |
 
 ## The self-test
 
@@ -222,12 +236,17 @@ python3 conformance/selftest.py [-v] [--quick]
 4. A short run against the fake as a carrier that doesn't take the
    capability list, with `libraries` over `GET`: CP1 passes, the other CP
    checks skip; L5 (bad bodies) skips.
-5. The same run as 3 with deliberate faults in the fake: the checks aimed at
-   each fault must fail (a capability list's answer whose `method` isn't
-   what the list allows, or `direct` over `hls`; an empty list answered
-   with the file; lists out of their forms accepted; `progress` of an
-   ended playback answered `200`; a media URL served with a query
-   string).
+5. The same run as 3 against the fake with deliberate faults, each in a
+   run of its own: the checks aimed at each must fail. The faults: a
+   list's answer whose `method` isn't what the list allows, or `direct`
+   over `hls`; an empty list answered with the file; lists out of their
+   forms accepted; video limits ignored; audio limits ignored; only the
+   first entry of a codec read; `audio/mp4` not the container of
+   `video/mp4`; a copy of several parts given as the file; Dolby Vision
+   ignored; the cap ignored; a stream converted to a codec the list
+   doesn't name; a track's FLAC left unchanged as the baseline; `progress`
+   of an ended playback answered `200`; a media URL served with a query
+   string.
 
 `--quick` skips part 5. MSFP's suite runs the same checks in peer mode,
 and its self-test runs them against its fake server. It exits `0` when
