@@ -11,6 +11,8 @@ product's own API between its players and its server.
   describe media
 - [The test vectors](vectors/README.md), and
   [their generator](tools/vectors/)
+- [The conformance checks](conformance/README.md): a source's checks,
+  run through a carrier, and the readers' self-test
 
 ## How it's made
 
@@ -21,4 +23,5 @@ written with Claude (Anthropic's AI); Claude's commits carry a
 ## Licence
 
 The specification: [CC BY 4.0](LICENSE). The test vectors
-(`vectors/`): [CC0 1.0](vectors/LICENSE), no conditions.
+(`vectors/`): [CC0 1.0](vectors/LICENSE), no conditions. The
+conformance checks (`conformance/`): [MIT](conformance/LICENSE).

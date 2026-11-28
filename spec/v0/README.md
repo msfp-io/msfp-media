@@ -138,7 +138,9 @@ video titles, WebVTT, ASS, PGS and font cases (`video.json`), and music
 keys, titles, queues and lyrics (`music.json`). Each document names the
 case groups it uses. They hold under any carrier: what only a carrier
 decides is in the carrier's own vectors, or an input of the case. The
-conformance suite will gain a player mode that tests MSFP Media alone.
+checks of a source are in [conformance/](../../conformance/), which
+MSFP's conformance suite runs through its carrier; a player mode that
+tests MSFP Media alone is to come.
 
 ## History
 
