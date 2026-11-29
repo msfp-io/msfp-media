@@ -365,7 +365,8 @@ func checkFileAnswer(a mediaAnswer) error {
 func mediaRelayType(what, value string) string {
 	const other = "application/octet-stream"
 	if what == "file" {
-		if openMediaType(value) {
+		top, _, _ := strings.Cut(value, "/")
+		if openMediaType(value) && (top == "video" || top == "audio") {
 			return value
 		}
 		return other

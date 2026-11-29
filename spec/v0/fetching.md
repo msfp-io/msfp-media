@@ -263,11 +263,17 @@ everything it uses or relays, whatever the source says it did:
 A caller that relays sets the `Content-Type` of what it relays itself:
 `application/vnd.apple.mpegurl` for playlists, and for what a content
 part adds the type section 3.4 gives. The file it relays with the copy's
-own `mediaType` from the listing, whatever its top-level type, and as
-`application/octet-stream` when it has none. For segments, it keeps a
+own `mediaType` from the listing when that is a `video/*` or `audio/*`
+type, and as `application/octet-stream` when it has none or another
+(`text/html`, `image/svg+xml`, `application/mp4`): a source never makes
+it serve a page from its own origin. For segments, it keeps a
 `video/*` or `audio/*` type made only of letters, digits and `.+-`,
 which it sends lowercased, and sends `application/octet-stream` instead
-of any other. Test cases: `relayTypes` in
+of any other. Whatever it relays, it sends with
+`X-Content-Type-Options: nosniff` and
+`Content-Security-Policy: sandbox; default-src 'none'`, so that a
+browser opening a relayed URL by itself neither guesses another type
+nor runs anything in it. Test cases: `relayTypes` in
 [vectors/v0/fetching.json](../../vectors/v0/fetching.json).
 
 Test cases for sections 3.1 to 3.4: `hls` in

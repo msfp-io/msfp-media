@@ -1300,7 +1300,9 @@ def relay_type(what, value):
     from .copies import media_type
     other = "application/octet-stream"
     if what == "file":
-        return value if media_type(value) else other
+        # Of a video/ or audio/ type only: never a page from its origin.
+        top = (value or "").partition("/")[0]
+        return value if media_type(value) and top in ("video", "audio") else other
     mt = (value or "").split(";")[0].strip().lower() or "-"
     top, _, sub = mt.partition("/")
     if top not in ("video", "audio") or not sub or not re.fullmatch(r"[a-z0-9.+-]+", sub):
