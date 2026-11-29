@@ -50,10 +50,10 @@ FAULTS = {
     "capmethod": ["CP4"],           # a capability list the file matches answered with a remux (MSFP Media playing 2.8)
     "capproto": ["CP4", "CP9"],     # a capability list answered direct over hls (MSFP Media playing 2.3)
     "capsloose": ["CP2"],           # capability lists out of 2.8's forms accepted (MSFP Media playing 2.8)
-    "capcodecs": ["CP2"],
-    "capreframes": ["CP2"],
-    "cap4cc": ["CP19"],
-    "malformed404": ["PB5"],        # 404 for a malformed body whose path ID is well formed (MSFP Media playing 3: 400)             # fLaC not matched by a list's flac (MSFP Media playing 2.8, video 3.5)         # maxRefFrames on an hevc entry accepted (MSFP Media playing 2.8)           # an h264 or aac entry without codecs accepted (MSFP Media playing 2.8)
+    "capcodecs": ["CP2"],           # an h264 or aac entry without codecs accepted (MSFP Media playing 2.8)
+    "capreframes": ["CP2"],         # maxRefFrames on an hevc entry accepted (MSFP Media playing 2.8)
+    "cap4cc": ["CP19"],             # fLaC not matched by a list's flac (MSFP Media playing 2.8, video 3.5)
+    "malformed404": ["PB5"],        # 404 for a malformed body whose path ID is well formed (MSFP Media playing 3: 400)
     "capvideolimits": ["CP10"],     # a list's video limits ignored, the codec alone matched (MSFP Media playing 2.8)
     "capaudiolimits": ["CP11"],     # a list's audio limits ignored (MSFP Media playing 2.8)
     "capeither": ["CP12"],          # the first entry of a codec alone read, not either of two (MSFP Media playing 2.8)
@@ -65,11 +65,17 @@ FAULTS = {
     "musicbaseline": ["CP16"],      # a track's FLAC left unchanged as the baseline (MSFP Media playing 2.7, music 5)
     "baselinecap": ["PB4"],         # the baseline left unchanged above the cap (MSFP Media playing 2.7)
     "capunknown": ["CP17"],         # a fact the listing leaves out matched to a limit on it (MSFP Media playing 2.8)
-    "capbaseline": ["CP7"],
+    "capbaseline": ["CP7"],         # an empty capability list answered with the file (MSFP Media playing 2.8, 2.7)
     "baselinemp4": ["M2"],          # the baseline served in mp4 segments (MSFP Media playing 2.7: MPEG-TS)
-    "capnots": ["CP18"],            # MPEG-TS not played from a list that leaves out segments (MSFP Media playing 2.8)         # an empty capability list answered with the file (MSFP Media playing 2.8, 2.7)
+    "capnots": ["CP18"],            # MPEG-TS not played from a list that leaves out segments (MSFP Media playing 2.8)
     "progress": ["PB5"],            # progress of a playback that isn't live answered 200 (MSFP Media playing 5)
     "query": ["M4"],                # a media URL served with a query string (MSFP Media fetching 2)
+    "busystreams": ["PB10"],        # past the streams, 503 server-busy instead of the carrier's refusal (MSFP Media playing 2.2 step 5)
+    "remuxts": ["PB14"],            # a remux to mp4 served in MPEG-TS segments (MSFP Media playing 2.2 step 7)
+    "tsbytes": ["M3"],              # the baseline's .ts segments aren't MPEG-TS (MSFP Media playing 2.7)
+    "noqueue": ["MU2"],             # a play's queue ignored, though its tracks play (MSFP Media music 5.2)
+    "stopticket": ["PB6"],          # the ticket still works after stop (MSFP Media fetching 4.2)
+    "partsfile": ["PB13"],          # the file of a copy of several parts served (MSFP Media playing 2.7)
 }
 BAD_BINDINGS = [
     ("no version", {"msfpMediaBinding": None}, "msfpMediaBinding"),
@@ -177,7 +183,7 @@ def main():
     report, took = end_to_end(o.v, capabilities=False, skip="I,PB,M,F,PV,MU", libraries_get=True)
     status = {r.id: r.status for r in report.results}
     want = dict({"L1": "pass", "L4": "pass", "L5": "skip", "T1": "pass"},
-                **{"CP%d" % i: "pass" if i == 1 else "skip" for i in range(1, 17)})
+                **{"CP%d" % i: "pass" if i == 1 else "skip" for i in range(1, 20)})
     wrong = [cid for cid in sorted(want) if status.get(cid) != want[cid]]
     if wrong:
         print("the fake as a carrier without the capability list, libraries over GET: %s" % ", ".join(

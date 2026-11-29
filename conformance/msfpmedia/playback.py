@@ -14,7 +14,7 @@ members a caller keeps of its answer}}."""
 import json
 import re
 
-from .copies import OPAQUE, dumps, int_in, loads
+from .copies import OPAQUE, SERVED_FORM, dumps, int_in, loads
 
 PLAY_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")   # opaque (proposal 17), unguessable
 AUDIO_ID = re.compile(r"a(0|[1-9][0-9]{0,2})")
@@ -53,7 +53,11 @@ def keep_play_answer(o, root, delivery=None, catalog_etag=None, purpose=None, pa
     it sends stop and gives up. Answers carry no URL (proposal 17): any
     member it doesn't define, a url among them, is ignored. delivery
     CAPABILITIES: the request carried a capability list (playing 2.8),
-    and the source picked the delivery its method says."""
+    and the source picked the delivery its method says. catalog_subtitles:
+    the copy's subtitle track IDs, or a dict of each ID to its catalog
+    format (MSFP Media video 5.4's table then applies: an entry of
+    another form than its format's is dropped alone); at most 64 entries
+    are kept (video 5.3)."""
     if not isinstance(o, dict):
         raise Refused("not a JSON object")
 
@@ -123,15 +127,22 @@ def keep_play_answer(o, root, delivery=None, catalog_etag=None, purpose=None, pa
     urls = [base + STREAM_NAME[proto]]
     if part == "video":
         subs = []
+        formats = catalog_subtitles if isinstance(catalog_subtitles, dict) else {}
         for e in o.get("subtitles") if isinstance(o.get("subtitles"), list) else []:
+            if len(subs) == 64:
+                break
             if not isinstance(e, dict):
                 continue
             sid, form = e.get("id"), e.get("form")
             if not isinstance(sid, str) or sid not in catalog_subtitles or any(x["id"] == sid for x in subs) \
                     or form not in ("text", "picture"):
                 continue
+            ass = e.get("ass") is True and form == "text"
+            want = SERVED_FORM.get(formats.get(sid) or "")
+            if want and (want[0] != form or want[1] != ass):
+                continue
             x = {"id": sid, "form": form}
-            if e.get("ass") is True and form == "text":
+            if ass:
                 x["ass"] = True
             subs.append(x)
         if subs:
@@ -293,9 +304,11 @@ def playback_vectors_ok(path, purposes=None):
     for c in v.get("answers", []):
         ask = c.get("asked", {})
         try:
+            subs = ask.get("catalogSubtitles") or ()
+            if ask.get("catalogFormats"):
+                subs = {x: ask["catalogFormats"].get(x, "") for x in subs}
             out, ok = dumps(keep_play_answer(loads(c["text"]), root, ask.get("delivery"), ask.get("catalogEtag"),
-                                             ask.get("purpose"), ask.get("part"), ask.get("catalogSubtitles") or (),
-                                             purposes)), True
+                                             ask.get("purpose"), ask.get("part"), subs, purposes)), True
         except (Refused, ValueError) as e:
             out, ok = str(e), False
         if ok != c["valid"] or (ok and out != c["output"]):

@@ -109,7 +109,9 @@ def main():
     if a.json:
         report.write_json(a.json, {"version": __version__, "mode": "player", "role": "source", "binding": binding["name"],
                                    "parts": binding.get("parts") or [], "time": time.time()})
-    return 1 if n["fail"] else 0
+    if n["fail"]:
+        return 1
+    return 3 if report.nothing_served_checked() else 0
 
 
 if __name__ == "__main__":
