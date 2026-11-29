@@ -112,3 +112,9 @@ var (
 	checkBody    = rules.CheckBody
 	checkDoubles = rules.CheckDoubles
 )
+
+// Video section 5.4's table and 5.3's cap, one rule for playing's answer
+// and video's.
+var servedFormOK = rules.ServedFormOK
+
+const videoMaxSubtitles = rules.VideoMaxSubtitles

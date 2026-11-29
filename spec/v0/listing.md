@@ -260,7 +260,7 @@ Anything else is skipped, title by title:
   ([video section 3.1](video.md#31-what-the-caller-keeps),
   [music section 3.2](music.md#32-what-the-caller-keeps)); a bad member
   is skipped, not the whole title, unless the part says otherwise;
-- `gone` keys over 128 bytes are skipped.
+- `gone` keys over 256 bytes are skipped (section 4: no key is longer).
 
 Members of the wrong JSON type ([base section 2.2](base.md#22-json)):
 
@@ -398,6 +398,11 @@ where its key forms are defined:
 
 - Keys are canonical: each content part gives one form for each title. A
   key in another form is a different string, and the receiver skips it.
+- **A title key is at most 256 bytes.** Every form the content parts give
+  fits (the longest today, an extra of a `local` season,
+  `series/local/<64>/s9999/x/<64>`, is 150 bytes); a content part never
+  defines a longer one. A receiver skips a longer key, in `titles` and in
+  `gone` alike.
 - A receiver skips keys of a kind or a scheme it doesn't know, and keys
   of a content part that isn't in use between the two (section 3.3).
 - A title no scheme of its content part can name is not sent; nor is a
@@ -420,8 +425,8 @@ or to carry watched state across.
   one keyed `series/tmdb/<m>` are the same show. `tmdb` is in `ids` so
   that a title keyed under another scheme can name its TMDB ID once TMDB
   has it. They are still two titles, each played from its own key.
-- **Which titles carry `ids`.** On video, only episodes and titles keyed
-  under `tvdb`; not films and series keyed under `tmdb`, whose other
+- **Which titles carry `ids`.** On video, only episodes (of the `tmdb` and
+  `tvdb` schemes) and series keyed under `tvdb`; never seasons or extras; not films and series keyed under `tmdb`, whose other
   identifiers TMDB's lookup by key gives, nor `local` titles. On music,
   only `mb` titles: `mbreleasegroup` on albums and `mbrecording` on
   tracks. The content parts give the details
@@ -456,7 +461,7 @@ the members of section 3:
 
 | Field | Type | Content |
 |-------|------|---------|
-| `name` | string | its name, text, at most 128 characters |
+| `name` | string | its name, text, at most 128 characters, unless the content part gives its own bound (music: 256) |
 | `year` | integer, optional | its year, 1800 to 9999 |
 | `image` | boolean, optional | `true`: the source has one image of the title to give |
 
@@ -467,7 +472,7 @@ the members of section 3:
   cleaned, is skipped.
 - `name` is untrusted text, cleaned as
   [base section 2.1](base.md#21-text-encodings) says, cut to 128 code
-  points, never markup. What protects it is the carrier's choice of who
+  points (or to the content part's own bound: music keeps 256), never markup. What protects it is the carrier's choice of who
   may see `local` titles: a carrier must let a source keep them from
   every caller, and must say how a source's operator allows them
   (MSFP: off by default, allowed by the operator server by server). While a

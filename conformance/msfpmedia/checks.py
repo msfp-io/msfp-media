@@ -779,7 +779,7 @@ class MediaChecks(StreamChecks, RevisionChecks):
         root><ticket>/, built from the ticket (MSFP Media fetching 1); raises Refused."""
         vid = j.get("versionId") if isinstance(j, dict) and isinstance(j.get("versionId"), str) else None
         cat = self.copy_of(title, vid) or {}
-        subs = [t.get("id") for t in cat.get("subtitleTracks") or [] if isinstance(t, dict)]
+        subs = {t.get("id"): t.get("format") or "" for t in cat.get("subtitleTracks") or [] if isinstance(t, dict)}
         kept = keep_play_answer(j, self.root, delivery, cat.get("etag"), purpose,
                                 "video" if video_key(title) else "music", subs, self.carrier.purposes)
         kept["base"] = self.root + kept["ticket"] + "/"
@@ -1221,8 +1221,12 @@ class MediaChecks(StreamChecks, RevisionChecks):
                     live.append(a.json)
                     raise Fail(self.said("play number %d of a pairing whose streams is %d was answered 200") % (n + 1, n))
                 if a.status == 503:
-                    self.carrier.expect(a, 503, "server-busy")
-                    return (PASS, "the %d+1th play: 503 server-busy (it needed a transcode)" % n)
+                    # Step 5 (the carrier's limits used) comes before step 8
+                    # (the transcode budget): with the streams all live, the
+                    # answer is the carrier's refusal, never server-busy.
+                    raise Fail(self.said("play number %d of a pairing whose %d streams are live: %s; MSFP Media playing "
+                                         "2.2 step 5 refuses with %s before step 8's transcode budget")
+                               % (n + 1, n, a.short(), refusal))
                 self.carrier.expect(a, *self.carrier.limit_refusal)
                 return "streams %d: the next play gets %s" % (n, refusal)
             finally:

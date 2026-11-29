@@ -65,3 +65,18 @@ class Report:
     def write_json(self, path, meta):
         with open(path, "w") as f:
             json.dump({"meta": meta, "results": [r.as_dict() for r in self.results], "notes": self.notes}, f, indent=1)
+
+    # The checks of what a source serves: the listing, titles, plays,
+    # media, files, previews, music and the capability list.
+    MEDIA_PREFIXES = ("L", "T", "I", "PB", "M", "F", "PV", "MU", "CP")
+
+    def nothing_served_checked(self):
+        """True when the run has checks of what a source serves and every one
+        of them was skipped: nothing that matters was checked, and the run
+        must not read as a pass. Prints a warning then."""
+        rs = [r for r in self.results if r.id.rstrip("0123456789") in self.MEDIA_PREFIXES]
+        if not rs or any(r.status != SKIP for r in rs):
+            return False
+        print("WARNING: every one of the %d checks of what the source serves (listing, titles, plays, media) was "
+              "skipped: nothing it serves was checked. Exit code 2." % len(rs), file=self.out, flush=True)
+        return True

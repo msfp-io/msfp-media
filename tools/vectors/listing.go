@@ -134,9 +134,17 @@ func listingRequest(offer listingOffer, parts []string, body []byte) (listingAns
 	}
 	requested := offer.Visible
 	if raw, ok := o["libraries"]; ok {
-		var libs []string
-		if len(raw) == 0 || raw[0] != '[' || json.Unmarshal(raw, &libs) != nil {
+		var entries []any // null entries decode as "" into []string: read each
+		if len(raw) == 0 || raw[0] != '[' || json.Unmarshal(raw, &entries) != nil {
 			return a, errors.New("libraries isn't an array of strings")
+		}
+		var libs []string
+		for _, e := range entries {
+			l, ok := e.(string)
+			if !ok {
+				return a, errors.New("libraries isn't an array of strings")
+			}
+			libs = append(libs, l)
 		}
 		requested = nil
 		for _, l := range libs {

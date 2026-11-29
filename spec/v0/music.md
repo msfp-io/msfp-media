@@ -515,7 +515,7 @@ Answer entry:
 | `title` | string | its track key | must be one of the request's `queue` entries, each once, in the request's order |
 | `versionId` | string | the copy playing | the form of version IDs ([playing section 2.3](playing.md#23-the-answer)); when the request's entry named one, that one |
 | `method` | string | `direct`, `remux` or `transcode` | with a delivery for the entry (its own or the request's), the one asked (`direct` for `file`); with a capability list, the one the source chose |
-| `protocol` | string | `hls` or `file` | `file` with the entry's delivery `file` only; else `hls` |
+| `protocol` | string | `hls` or `file` | `file` with the entry's delivery `file`; with a capability list, `file` with `method` `direct` ([playing section 2.3](playing.md#23-the-answer)); else `hls` |
 
 An answer entry carries no URL, no length and no stream: the length is
 the copy's `durationMs` in the listing, and the caller builds
@@ -646,8 +646,9 @@ the caller keeps.
 
 ## 7. Libraries
 
-A `music` library holds artists, albums and tracks. A `mixed` library
-may hold them beside films and series. A receiver that speaks `music`
+Libraries have no kind ([listing section 2](listing.md#2-libraries)):
+the keys of their titles say what they hold, and one library may hold
+artists, albums and tracks beside films and series. A receiver that speaks `music`
 reads them from `titles` ([listing section 3](listing.md#3-titles)), in
 the same paging and the same changes.
 

@@ -8,6 +8,7 @@ copy and range, previews on demand (a ticket and the etag; the layout is
 the catalog's), queue entries' URLs built from the ticket. A carrier's
 own purposes (MSFP's scan) are its checks."""
 
+import re
 import time
 
 from .copies import keep_previews_answer, sheet_count, video_key
@@ -145,9 +146,12 @@ class RevisionChecks:
         self.check("PB13", "MSFP Media playing 2.7; MSFP Media fetching 1", "delivery file of a copy of several parts: 409 delivery-refused",
                    several_parts)
 
-        def hls_of(j, keep=None):
+        def hls_of(j, keep=None, segments=None):
             """The master and first media playlist of an HLS playback (as
-            view keeps it): problems; keep, a dict, gets the master's text."""
+            view keeps it): problems; keep, a dict, gets the master's text.
+            segments "mp4" or "mp2t": the media playlist's segments must be
+            of that format (#EXT-X-MAP for mp4 only; MSFP Media playing 2.2
+            step 7: never another delivery than the one asked)."""
             c = self.carrier
             s, _, m = c.get(j["url"])
             if s != 200:
@@ -161,7 +165,13 @@ class RevisionChecks:
             s, _, p = c.get(base + uris[0])
             if s != 200:
                 return ["%s: %d" % (uris[0], s)]
-            return check_owner_playlist(p, False)[0]
+            bad = check_owner_playlist(p, False)[0]
+            has_map = re.search(rb"^#EXT-X-MAP", p, re.M) is not None
+            if segments == "mp4" and not has_map:
+                bad.append("%s has no #EXT-X-MAP: not mp4 segments, though mp4 was asked (MSFP Media playing 2.2 step 7)" % uris[0])
+            if segments == "mp2t" and has_map:
+                bad.append("%s has #EXT-X-MAP: mp4 segments, though mp2t was asked (MSFP Media playing 2.2 step 7)" % uris[0])
+            return bad
 
         def remux():
             cp = self.copy_of(k)
@@ -173,12 +183,12 @@ class RevisionChecks:
             try:
                 bad, pb = self.check_playback(a.json, k, "remux")
                 if not bad:
-                    bad += hls_of(pb)
+                    bad += hls_of(pb, segments="mp4")
             finally:
                 self.stop(a.json)
             if bad:
                 raise Fail("\n".join(bad))
-            return "mediaType %s: method remux, as complete HLS" % mt
+            return "mediaType %s: method remux, as complete HLS in mp4 segments (#EXT-X-MAP)" % mt
         self.check("PB14", "MSFP Media playing 2.7; MSFP Media fetching 3.1", "delivery remux to mp4 segments (mediaType): 200 remux as complete "
                    "HLS (or 409 delivery-refused or target-refused)", remux)
 
@@ -620,6 +630,18 @@ class RevisionChecks:
                     bad.append("queue/%d, past the request's queue: %d, not 404 (MSFP Media fetching 1)" % (len(q), s))
             finally:
                 self.stop(a.json)
+            # A source may leave out a track it can't play (MSFP Media music
+            # 5.2), never one it plays on its own: each queued track left out
+            # is played alone, and one that plays is a queue entry missed.
+            held = {e["title"] for e in kept}
+            for x in q:
+                if x in held:
+                    continue
+                alone = self.play({"title": x})
+                if alone.status == 200 and isinstance(alone.json, dict):
+                    self.stop(alone.json)
+                    bad.append("%s, queued, was left out of the answer's queue, yet it plays on its own (MSFP Media music "
+                               "5.2: the source prepares the queue's entries)" % x)
             if bad:
                 raise Fail("\n".join(bad))
             return "%d of %d queued tracks prepared (one naming its copy), each at <stream root><ticket>/queue/<n>/; 404 " \

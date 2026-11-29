@@ -99,6 +99,11 @@ Options: `--skip` (check IDs or prefixes), `--json FILE`, `-v`, and for
 the source's operator `--watch-changes SECONDS` (T9: the operator adds
 and removes a title), `--operator`, `--no-operator`.
 
+The exit status is 1 when a check failed, 2 when the binding can't be
+used, and 3 when no check failed but every check of what the source
+serves (L, T, I, PB, M, F, PV, MU, CP) was skipped: the run warns that
+nothing it serves was checked, and doesn't read as a pass. 0 otherwise.
+
 What the carrier is here, and what it isn't:
 
 - **Plain HTTPS** to the binding's addresses, with the binding's headers
@@ -243,7 +248,7 @@ python3 conformance/selftest.py [-v] [--quick]
    but CP1, which needs a carrier that doesn't take the list.
 4. A short run against the fake as a carrier that doesn't take the
    capability list, with `libraries` over `GET`: CP1 passes, the other CP
-   checks skip; L5 (bad bodies) skips.
+   checks (CP2 to CP19) skip; L5 (bad bodies) skips.
 5. The same run as 3 against the fake with deliberate faults, each in a
    run of its own: the checks aimed at each must fail. The faults: a
    list's answer whose `method` isn't what the list allows, or `direct`
@@ -259,7 +264,13 @@ python3 conformance/selftest.py [-v] [--quick]
    segments; MPEG-TS not played from a list without `segments`; `fLaC`
    not matched by `flac`; a `404` for a malformed body whose path ID is
    well formed; `progress` of an ended playback answered `200`; a media
-   URL served with a query string.
+   URL served with a query string; `503` `server-busy` past the streams
+   instead of the carrier's refusal (PB10: playing 2.2 step 5 comes
+   before the transcode budget); a remux to `mp4` served in MPEG-TS
+   segments (PB14); the baseline's `.ts` segments not MPEG-TS (M3); a
+   play's queue ignored though its tracks play (MU2); the ticket still
+   working after `stop` (PB6); the file of a copy of several parts
+   served (PB13).
 
 `--quick` skips part 5. MSFP's suite runs the same checks in peer mode,
 and its self-test runs them against its fake server. It exits `0` when

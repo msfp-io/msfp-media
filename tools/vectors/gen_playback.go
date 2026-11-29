@@ -210,6 +210,7 @@ func playbackDeliveryCases() []pbIn {
 	film := `"title":"` + pbFilmKey + `"`
 	theme := `"title":"` + pbThemeKey + `"`
 	track := `"title":"` + pbTrackKeyA + `"`
+	test := `"title":"` + pbTestKey + `"`
 	parts := `"versionId":"Uk4nR7vT"`
 	sdrCopy := `"versionId":"Lw3pX9cJ"`
 	play := func(name string, members ...string) pbIn {
@@ -334,6 +335,17 @@ func playbackDeliveryCases() []pbIn {
 		of("a track, transcode with no targets: aac, 2 channels", track, `"delivery":"transcode"`),
 		of("a theme song, transcode: video targets ignored", theme, `"delivery":"transcode"`, `"transcode":{"videoCodec":"hevc","audioCodec":"opus"}`),
 		play("a copy within the baseline, transcode named: still a transcode", `"delivery":"transcode"`, sdrCopy),
+		// A copy with no audio track (video section 3.2).
+		of("no audio track, remux to video/mp2t: its video alone carried", test, `"versionId":"Mute"`, `"delivery":"remux"`, `"mediaType":"video/mp2t"`),
+		of("no audio track, remux to video/mp4", test, `"versionId":"Mute"`, `"delivery":"remux"`, `"mediaType":"video/mp4"`),
+		of("no audio track, file", test, `"versionId":"Mute"`, `"delivery":"file"`),
+		{Name: "no audio track, transcode with videoCodec copy: nothing converted, no transcode taken", Text: pbObj(test, `"versionId":"Mute"`, `"delivery":"transcode"`, `"transcode":{"videoCodec":"copy"}`), InUse: allUsed},
+		of("no audio track, transcode: audio targets ignored, an unknown one too", test, `"versionId":"Mute"`, `"delivery":"transcode"`, `"transcode":{"audioCodec":"vorbis","audioChannels":6}`),
+		// A durationMs of 0: an unknown duration, an unknown rate.
+		of("durationMs 0, file with no cap: served", test, `"versionId":"Dur0"`, `"delivery":"file"`),
+		of("durationMs 0, file under a cap: its rate unknown, 409 delivery-refused", test, `"versionId":"Dur0"`, `"delivery":"file"`, `"maxBitrateKbps":100000`),
+		of("durationMs 0, remux under a cap: its rate unknown, 409 delivery-refused", test, `"versionId":"Dur0"`, `"delivery":"remux"`, `"mediaType":"video/mp2t"`, `"maxBitrateKbps":100000`),
+		of("durationMs 0, a download as file: no bitrate cap, served", test, `"versionId":"Dur0"`, `"purpose":"download"`, `"delivery":"file"`),
 	}
 }
 
@@ -355,6 +367,8 @@ func playbackBaselineCases() []pbIn {
 	music.InUse = allUsed
 	busy := of("HEVC with the transcodes all used: 503 server-busy", pbFilmKey, "")
 	busy.InUse = allUsed
+	mute := of("no audio track, H.264 within: the video left unchanged, a remux, no transcode taken", pbTestKey, "Mute")
+	mute.InUse = allUsed
 	return []pbIn{
 		within,
 		of("HEVC in PQ, E-AC-3 5.1: both converted, a transcode", pbFilmKey, ""),
@@ -380,6 +394,13 @@ func playbackBaselineCases() []pbIn {
 		of("within the baseline, above the cap (3,000 kbit/s, a cap of 2,999): the cap wins, the picture converted, the audio left unchanged", pbFilmKey, "Lw3pX9cJ", `"maxBitrateKbps":2999`),
 		of("a theme song of AAC-LC above the cap (256 kbit/s, a cap of 128): no video, the audio converted", pbThemeKey, "", `"maxBitrateKbps":128`),
 		of("a track of FLAC: converted to AAC, audio only", pbTrackKeyA, ""),
+		mute,
+		of("no audio track, above the cap (5,000 kbit/s, a cap of 4,999): the picture converted", pbTestKey, "Mute", `"maxBitrateKbps":4999`),
+		of("no bitDepth: not known to be 8-bit, the picture converted", pbTestKey, "NoDepth"),
+		of("no channels: not known to be within, the audio converted", pbTestKey, "NoCh"),
+		of("no sampleRate: not known to be within, the audio converted", pbTestKey, "NoHz"),
+		of("durationMs 0 with no cap: within, left unchanged", pbTestKey, "Dur0"),
+		of("durationMs 0 under a cap: its rate unknown, never within the cap, the picture converted", pbTestKey, "Dur0", `"maxBitrateKbps":100000`),
 	}
 }
 
@@ -498,6 +519,9 @@ func playbackReportCases() []pbIn {
 		p("paused true: the viewer has paused, recorded", active, idm, `"positionMs":600000`, `"paused":true`),
 		p("paused false: playing", active, idm, `"positionMs":600000`, `"paused":false`),
 		p("paused as a string: 400", active, idm, `"paused":"yes"`),
+		p("an empty title of an unknown playback: 400 (a malformed body, before the state)", unknown, idm, `"title":""`),
+		p("an empty title of an ended playback: 400", ended, idm, `"title":""`),
+		s("stop with an empty title of an unknown playback: 400", unknown, idm, `"title":""`),
 		p("paused as a number: 400", active, idm, `"paused":1`),
 		p("paused null: 400", active, idm, `"paused":null`),
 		p("paused true of an ended playback: 410 playback-stopped", ended, idm, `"paused":true`),
@@ -574,6 +598,17 @@ func playbackAnswerCases() []playbackAnswerCase {
 	}
 	delivery := func(d string) playbackAsked { return with(func(a *playbackAsked) { a.Delivery = d }) }
 	music := playbackAsked{Part: "music", CatalogEtag: "9c1e4f70"}
+	// The catalog's formats for its tracks: section 5.4's table applies.
+	formats := with(func(a *playbackAsked) {
+		a.CatalogFormats = map[string]string{"s4": "subrip", "s5": "ass", "s6": "hdmv_pgs_subtitle"}
+	})
+	var many []string
+	var entries []string
+	for i := 0; i < 70; i++ {
+		many = append(many, "s"+strconv.Itoa(i))
+		entries = append(entries, `{"id":"s`+strconv.Itoa(i)+`","form":"text"}`)
+	}
+	seventy := with(func(a *playbackAsked) { a.CatalogSubtitles = many })
 	// ans is an answer of the given members, the others the defaults.
 	ans := func(method, protocol string, extra ...string) string {
 		return pbObj(append([]string{id, tk, protocol, `"method":"` + method + `"`, etag, pos, ver}, extra...)...)
@@ -671,6 +706,11 @@ func playbackAnswerCases() []playbackAnswerCase {
 		{"subtitles: entries of another form, dropped alone", video, tr(`"subtitles":["s4",{"id":4,"form":"text"},{"form":"text"},{"id":"s04","form":"text"},null,{"id":"s5","form":"text","url":"https://b.example.org/s5"}]`)},
 		{"subtitles that isn't an array: absent", video, tr(`"subtitles":{"id":"s4","form":"text"}`)},
 		{"subtitles empty", video, tr(`"subtitles":[]`)},
+		{"subtitles: 70 entries, the first 64 kept", seventy, tr(`"subtitles":[` + strings.Join(entries, ",") + `]`)},
+		{"subtitles: an entry dropped doesn't count toward the 64", seventy, tr(`"subtitles":[{"id":"s99","form":"text"},` + strings.Join(entries[:65], ",") + `]`)},
+		{"subtitles: formats of section 5.4's table, their forms kept", formats, tr(`"subtitles":[{"id":"s4","form":"text"},{"id":"s5","form":"text","ass":true},{"id":"s6","form":"picture"},{"id":"s7","form":"picture"}]`)},
+		{"subtitles: another form than section 5.4's table for its format, dropped alone; a format it doesn't list takes any", formats, tr(`"subtitles":[{"id":"s4","form":"picture"},{"id":"s5","form":"text"},{"id":"s6","form":"text"},{"id":"s7","form":"text","ass":true}]`)},
+		{"subtitles: subrip with ass true, not its table's: dropped", formats, tr(`"subtitles":[{"id":"s4","form":"text","ass":true},{"id":"s5","form":"text","ass":true}]`)},
 		{"fontCount 0", video, tr(`"fontCount":0`)},
 		{"fontCount 64: fonts 0 to 63", video, tr(`"fontCount":64`)},
 		{"fontCount 65: 0", video, tr(`"fontCount":65`)},

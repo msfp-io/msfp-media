@@ -671,13 +671,15 @@ class FakeSource:
             old = None
         mine = [p for p in self.playbacks.values() if p["live"] and p.get("kind") == "playback" and p is not old]
         if purpose == "play" and len([p for p in mine if p["purpose"] == "play"]) >= lim["streams"]:
+            if "busystreams" in self.faults:     # the fault: past the streams, the transcode budget's 503 (step 5 skipped)
+                return 503, problem(503, "server-busy", "The server is busy; try again shortly")
             return 409, busy
         if purpose == "download" and (len([p for p in mine if p["purpose"] == "download"]) >= lim["downloads"] or
                                       len([x for x in self.downloads if x > now - 86400]) >= lim["downloadsPerDay"]):
             return 409, busy
         refused = problem(409, "delivery-refused", "This delivery is refused")
         target = problem(409, "target-refused", "This target is refused")
-        if delivery == "file" and cp.get("parts", 1) > 1:
+        if delivery == "file" and cp.get("parts", 1) > 1 and "partsfile" not in self.faults:
             return 409, refused
         subs = cp.get("subtitleTracks") or []
         if "burnSubtitle" in tr and tr["burnSubtitle"] not in [x["id"] for x in subs]:
@@ -718,6 +720,8 @@ class FakeSource:
         # MPEG-TS segments: the baseline's always (2.7), a remux or a list's pick in mp2t; mp4 otherwise.
         if delivery == "remux":
             seg = j.get("mediaType")
+            if "remuxts" in self.faults:     # the fault: a remux served in MPEG-TS whatever was asked
+                seg = "x/mp2t"
         elif not delivery and seg is None:
             seg = None if "baselinemp4" in self.faults else "x/mp2t"
         ts = bool(seg) and seg.endswith("/mp2t")
@@ -760,7 +764,7 @@ class FakeSource:
             queue.append({"title": e["title"], "versionId": qcp["id"], "method": qm,
                           "protocol": "file" if qm == "direct" else "hls"})
         if j.get("queue") is not None:
-            out["queue"] = [e for e in queue if e]
+            out["queue"] = [e for e in queue if e] if "noqueue" not in self.faults else []   # the fault: the queue ignored
         layout = cp.get("previewLayout")
         self.playbacks[pid] = {"live": True, "method": method, "takes": takes, "ticket": ticket, "purpose": purpose,
                                "copy": cp, "title": t, "queue": [e["title"] for e in queue if e],
@@ -869,7 +873,8 @@ class FakeSource:
         with self.lock:
             pid = self.tickets.get(parts[0])
             p = self.playbacks.get(pid) if pid else None
-            live = p is not None and p["live"] and (p["kind"] == "playback" or p["until"] > time.time())
+            live = p is not None and (p["live"] or ("stopticket" in self.faults and p["kind"] == "playback")) \
+                and (p["kind"] == "playback" or p["until"] > time.time())
         if not live:
             return self.send(h, 404, b"")
         name = "/".join(parts[1:])
@@ -898,6 +903,8 @@ class FakeSource:
                 body = ts_playlist(body)
         elif name in ("seg0.ts", "seg-1.ts"):
             body, ctype, ranged = (bytes([0x47]) + bytes(187)) * 20, "video/mp2t", True
+            if "tsbytes" in self.faults:        # the fault: .ts segments that aren't MPEG-TS
+                body = bytes(range(256)) * 15
         elif name in ("init.mp4", "seg0.mp4", "seg-1.mp4"):
             body, ctype, ranged = (bytes(range(256)) * 40)[:4000], "video/mp4", True
         elif name == "file":
