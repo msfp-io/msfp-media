@@ -177,7 +177,12 @@ The required core (`id`, `durationMs`, `mediaType`, `size`, `etag`,
 `audioTracks` with each track's language when known) is what every source knows of its files, so every copy says at least that. Everything
 else is sent when the source's media server knows it. Values are
 exact, as the source knows them: none is rounded. A copy carries
-no bitrate: `size` × 8 / `durationMs` is its overall rate. It carries no
+no bitrate: `size` × 8 / `durationMs` is its overall rate. A
+`durationMs` of 0 means the length isn't known: the rate can't be worked
+out, so such a copy is never within a cap (a fact left out, as
+[playing section 2.7](playing.md#27-delivery) says of the
+baseline): under a cap, its `file` and `remux` are refused for bandwidth
+and its baseline is converted; with no cap, nothing changes. It carries no
 name either: a caller builds a label from its facts (its
 height, its range, its `edition`, its codecs), in its own words.
 
@@ -350,8 +355,8 @@ gives beside an open field are examples; the lists are the registry's,
 or the outside vocabulary's it names. A new codec, format or kind is a
 registry entry, not a new version of this part.
 
-**`mediaType`** is the file's media type, of the form core section 8.5
-gives:
+**`mediaType`** is the file's media type, of the form
+[base section 3](base.md#3-unknown-values) gives:
 
 - **IANA's types** where IANA has one: `video/mp4`, `video/quicktime`,
   `video/matroska`, `video/mp2t`, `video/ogg`, `video/3gpp`,

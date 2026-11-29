@@ -153,7 +153,8 @@ combinations of `purpose` and `delivery`, unknown values), and
 7. With `delivery`, it does what is asked, or refuses. It refuses with
    `409` `delivery-refused` the delivery as such: a `delivery` it
    doesn't make, bandwidth (the copy's overall rate, `size` × 8 /
-   `durationMs`, above the cap of step 6, for `file` or `remux`), its
+   `durationMs`, above the cap of step 6, for `file` or `remux`; a
+   `durationMs` of 0 is above any cap), its
    policy, or a delivery it can't make of that copy (`file` of a copy
    in several parts). It refuses with
    `409` `target-refused` a target it doesn't make: a remux's media
