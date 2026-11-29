@@ -16,9 +16,10 @@ product's own API between its players and its server.
 
 ## How it's made
 
-MSFP Media is designed by its maintainer, who makes the decisions, and
-written with Claude (Anthropic's AI); Claude's commits carry a
-`Co-Authored-By: Claude` trailer.
+MSFP Media's maintainer defines its scope, design and rules, and retains
+authority over design decisions. Claude (Anthropic's AI) writes most of the
+text within those rules. Claude's commits carry a `Co-Authored-By: Claude`
+trailer.
 
 ## Licence
 
