@@ -57,9 +57,11 @@ func playbackContextOf() playbackContext {
 	lc := func(id string, def bool) playbackTrackInfo {
 		return playbackTrackInfo{ID: id, Codec: "aac", Codecs: "mp4a.40.2", Channels: 2, SampleRate: 48000, Default: def}
 	}
-	test := func(id string, v *playbackVideoInfo, a playbackTrackInfo) playbackCopy {
-		return playbackCopy{ID: id, Parts: 1, Etag: "e" + id, Size: pbSize(5000, film), DurationMs: film, Video: v, Audio: []playbackTrackInfo{a}}
+	test := func(id string, v *playbackVideoInfo, a ...playbackTrackInfo) playbackCopy {
+		return playbackCopy{ID: id, Parts: 1, Etag: "e" + id, Size: pbSize(5000, film), DurationMs: film, Video: v, Audio: a}
 	}
+	dur0 := test("Dur0", avc("avc1.640028"), lc("a1", true))
+	dur0.DurationMs = 0 // an unknown duration (video section 3.8)
 	return playbackContext{
 		Copies: map[string][]playbackCopy{
 			pbFilmKey: {
@@ -86,6 +88,13 @@ func playbackContextOf() playbackContext {
 				test("Mono", avc("avc1.640028"), playbackTrackInfo{ID: "a1", Codec: "aac", Codecs: "mp4a.40.2", Channels: 1, SampleRate: 44100}),
 				test("Ac3", avc("avc1.640028"), playbackTrackInfo{ID: "a1", Codec: "ac3", Channels: 2, SampleRate: 48000}),
 				test("Av1", &playbackVideoInfo{Codec: "av1", Codecs: "av01.0.08M.10", Height: 2160, BitDepth: 10, Colour: &playbackColour{Primaries: 9, Transfer: 16, Matrix: 9}}, playbackTrackInfo{ID: "a1", Codec: "opus", Channels: 2, SampleRate: 48000}),
+				// A copy with no audio track (video section 3.2: audioTracks may be empty).
+				test("Mute", avc("avc1.640028")),
+				// Facts the listing leaves out (playing section 2.7: never within).
+				test("NoDepth", &playbackVideoInfo{Codec: "h264", Codecs: "avc1.640028", Height: 1080, Colour: sdr}, lc("a1", true)),
+				test("NoCh", avc("avc1.640028"), playbackTrackInfo{ID: "a1", Codec: "aac", Codecs: "mp4a.40.2", SampleRate: 48000}),
+				test("NoHz", avc("avc1.640028"), playbackTrackInfo{ID: "a1", Codec: "aac", Codecs: "mp4a.40.2", Channels: 2}),
+				dur0,
 			},
 			"series/tmdb/1399/s1/e1":  {{ID: "Ep1aB2cD", Parts: 1, Etag: "e1e1e1e1", Size: pbSize(5000, 3600000), DurationMs: 3600000, Video: avc("avc1.640028"), Audio: []playbackTrackInfo{lc("a1", true)}}},
 			"movie/tmdb/348/x/Tr7aQ1": {{ID: "Xt0aZ9", Parts: 1, Etag: "77aa", Size: pbSize(2000, 120000), DurationMs: 120000, Video: avc("avc1.64001F"), Audio: []playbackTrackInfo{lc("a1", false)}}},

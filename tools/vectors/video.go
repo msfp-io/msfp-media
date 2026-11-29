@@ -919,13 +919,8 @@ func readVideoCodecs(raw []byte) ([]byte, error) {
 
 // The video members of play's answer (sections 5.3 and 6.1).
 
-// videoServedForm is section 5.4's table: the form and ass a track of a
-// listed format is served in.
-var videoServedForm = map[string][2]string{
-	"subrip": {"text", ""}, "webvtt": {"text", ""}, "mov_text": {"text", ""}, "ttml": {"text", ""},
-	"ass": {"text", "ass"}, "ssa": {"text", "ass"},
-	"hdmv_pgs_subtitle": {"picture", ""}, "dvd_subtitle": {"picture", ""}, "dvb_subtitle": {"picture", ""},
-}
+// Section 5.4's table is rules.ServedForm (aliases.go), shared with
+// playing's answer.
 
 type videoServed struct {
 	ID   string `json:"id"`
@@ -965,7 +960,7 @@ func keepVideoAnswer(raw []byte, cp *videoCopy, root string) ([]byte, error) {
 	list, _ := o["subtitles"].([]any)
 	for _, e := range list {
 		m, ok := e.(map[string]any)
-		if !ok || len(a.Subtitles) == 64 {
+		if !ok || len(a.Subtitles) == videoMaxSubtitles {
 			continue
 		}
 		id, _ := m["id"].(string)
@@ -982,7 +977,7 @@ func keepVideoAnswer(raw []byte, cp *videoCopy, root string) ([]byte, error) {
 		if form != "text" || ass != nil && !*ass {
 			ass = nil
 		}
-		if want, listed := videoServedForm[format]; listed && (want[0] != form || (want[1] == "ass") != (ass != nil)) {
+		if !servedFormOK(format, form, ass != nil) {
 			continue
 		}
 		a.Subtitles = append(a.Subtitles, videoServed{id, form, ass})

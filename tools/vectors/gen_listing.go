@@ -295,6 +295,8 @@ func titleRequestCases() []titleRequestCase {
 		{"libraries empty: nothing", both, `{"libraries":[]}`},
 		{"libraries that isn't an array: 404", both, `{"libraries":"Lf1"}`},
 		{"libraries with a number: 404", both, `{"libraries":["Lf1",2]}`},
+		{"libraries with a null entry: 404", both, `{"libraries":[null]}`},
+		{"libraries with a null beside a library: 404", both, `{"libraries":[null,"Lf1"]}`},
 		{"libraries null: 404", both, `{"libraries":null}`},
 		{"kind movie", both, `{"kind":"movie"}`},
 		{"kind extra: every extra", both, `{"kind":"extra"}`},

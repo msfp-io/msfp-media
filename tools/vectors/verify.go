@@ -159,5 +159,6 @@ func verifyAll(read func(string) []byte) []error {
 	errs = append(errs, verifyMusic(read)...)
 	errs = append(errs, verifyMedia(read)...)
 	errs = append(errs, verifyPlaying(read)...)
+	errs = append(errs, verifyExpected(read)...)
 	return errs
 }

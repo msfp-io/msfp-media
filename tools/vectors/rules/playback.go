@@ -372,7 +372,7 @@ type playbackContext struct {
 // it is already within the baseline, else the baseline's codec.
 type playbackBaselineOf struct {
 	Video  string `json:"video,omitempty"`
-	Audio  string `json:"audio"`
+	Audio  string `json:"audio,omitempty"`
 	Method string `json:"method"`
 }
 
@@ -386,7 +386,7 @@ type playbackStarted struct {
 	Transcode       *playbackTargets    `json:"transcode,omitempty"`
 	AudioRenditions bool                `json:"audioRenditions,omitempty"`
 	VersionID       string              `json:"versionId"`
-	AudioTrack      string              `json:"audioTrack"`
+	AudioTrack      string              `json:"audioTrack,omitempty"`
 	StartPositionMs int64               `json:"startPositionMs"`
 	BitrateCapKbps  int64               `json:"bitrateCapKbps,omitempty"`
 	SpeedCapKbps    int64               `json:"speedCapKbps,omitempty"`
@@ -463,9 +463,11 @@ func playbackAVCWithin(codecs string) bool {
 
 // playbackOverCap says whether a play's copy is above the cap of section
 // 2.2, step 6: its overall rate, size × 8 / durationMs kbit/s, above a
-// non-zero cap (a play only; a download has no bitrate cap).
+// non-zero cap (a play only; a download has no bitrate cap). A copy whose
+// durationMs is 0 has an unknown duration, so an unknown rate: it is
+// never within a cap (video section 3.8).
 func playbackOverCap(purpose string, capKbps, size, durationMs int64) bool {
-	return purpose == "play" && capKbps > 0 && durationMs > 0 && size*8 > capKbps*durationMs
+	return purpose == "play" && capKbps > 0 && (durationMs <= 0 || size*8 > capKbps*durationMs)
 }
 
 // playbackVideoWithin: the baseline's picture (section 2.7): H.264 up to
@@ -701,7 +703,7 @@ func playbackStart(ctx playbackContext, lim playbackLimits, use playbackUse, o m
 		t.BurnSubtitle = b
 	}
 	s.VersionID = c.ID
-	audio, _ := playbackPickAudio(c, audioTrack)
+	audio, hasTrack := playbackPickAudio(c, audioTrack)
 	s.AudioTrack = audio.ID
 	// A replaces naming a live playback of this caller: the limits are
 	// checked as if it had ended (steps 5 and 8); one naming none is
@@ -790,7 +792,10 @@ func playbackStart(ctx playbackContext, lim playbackLimits, use playbackUse, o m
 		if top != want {
 			return target("a remux to " + top + "/" + sub + " of a copy that calls for " + want + "/")
 		}
-		streams := []string{audio.Codec}
+		var streams []string // a copy with no audio track carries its video alone
+		if hasTrack {
+			streams = append(streams, audio.Codec)
+		}
 		if hasVideo {
 			streams = append(streams, c.Video.Codec)
 		}
@@ -805,9 +810,9 @@ func playbackStart(ctx playbackContext, lim playbackLimits, use playbackUse, o m
 		} else if hasVideo && t.VideoCodec != "" && !slices.Contains(ctx.VideoEncoders, t.VideoCodec) {
 			return target("a video codec the source doesn't encode")
 		}
-		if t.AudioCodec == playbackCopyStep {
+		if hasTrack && t.AudioCodec == playbackCopyStep {
 			audioCopy = true
-		} else if t.AudioCodec != "" && !slices.Contains(ctx.AudioEncoders, t.AudioCodec) {
+		} else if hasTrack && t.AudioCodec != "" && !slices.Contains(ctx.AudioEncoders, t.AudioCodec) {
 			return target("an audio codec the source doesn't encode")
 		}
 		var copied []string
@@ -836,7 +841,7 @@ func playbackStart(ctx playbackContext, lim playbackLimits, use playbackUse, o m
 		return refuse("a copy of several parts is never delivered as file")
 	}
 	// The copy's overall rate, size × 8 / durationMs kbit/s, above the cap.
-	if (s.Delivery == "file" || s.Delivery == "remux") && s.Purpose == "play" && s.BitrateCapKbps > 0 && c.Size*8 > s.BitrateCapKbps*c.DurationMs {
+	if (s.Delivery == "file" || s.Delivery == "remux") && playbackOverCap(s.Purpose, s.BitrateCapKbps, c.Size, c.DurationMs) {
 		return refuse("the copy's overall rate is above the cap")
 	}
 	if s.Transcode != nil && s.Transcode.BurnSubtitle != "" && !slices.Contains(c.Subtitles, s.Transcode.BurnSubtitle) {
@@ -860,7 +865,9 @@ func playbackStart(ctx playbackContext, lim playbackLimits, use playbackUse, o m
 				t.Range = "sdr"
 			}
 		}
-		if audioCopy {
+		if !hasTrack {
+			t.AudioCodec, t.AudioChannels = "", 0 // ignored for a copy with no audio track
+		} else if audioCopy {
 			t.AudioChannels = 0
 		} else {
 			if t.AudioCodec == "" {
@@ -872,16 +879,19 @@ func playbackStart(ctx playbackContext, lim playbackLimits, use playbackUse, o m
 		}
 		// A transcode whose video is copy counts as one only when its
 		// audio is converted.
-		needsTranscode = !(videoCopy && audioCopy)
+		needsTranscode = !(videoCopy && (audioCopy || !hasTrack))
 	}
 	// Without delivery, the baseline: a stream already within it is left
 	// unchanged, unless the copy's overall rate is above the cap: then the
 	// video (the audio, for a copy with no video) is converted (section 2.7).
 	if s.Delivery == "" {
 		over := playbackOverCap(s.Purpose, s.BitrateCapKbps, c.Size, c.DurationMs)
-		b := &playbackBaselineOf{Audio: playbackBaselineAudio, Method: "remux"}
-		if playbackAudioWithin(audio) && (hasVideo || !over) {
-			b.Audio = playbackCopyStep
+		b := &playbackBaselineOf{Method: "remux"}
+		if hasTrack { // a copy with no audio track has no audio to serve
+			b.Audio = playbackBaselineAudio
+			if playbackAudioWithin(audio) && (hasVideo || !over) {
+				b.Audio = playbackCopyStep
+			}
 		}
 		if hasVideo {
 			b.Video = playbackBaselineVideo
@@ -889,7 +899,7 @@ func playbackStart(ctx playbackContext, lim playbackLimits, use playbackUse, o m
 				b.Video = playbackCopyStep
 			}
 		}
-		if b.Audio != playbackCopyStep || hasVideo && b.Video != playbackCopyStep {
+		if hasTrack && b.Audio != playbackCopyStep || hasVideo && b.Video != playbackCopyStep {
 			b.Method, needsTranscode = "transcode", true
 		}
 		s.Baseline = b
@@ -1013,6 +1023,10 @@ type playbackAsked struct {
 	Part             string   `json:"part"`
 	CatalogEtag      string   `json:"catalogEtag"`
 	CatalogSubtitles []string `json:"catalogSubtitles,omitempty"`
+	// CatalogFormats is the format the catalog gives each subtitle track
+	// (video section 3.3), where it gives one: video section 5.4's table
+	// applies to those.
+	CatalogFormats map[string]string `json:"catalogFormats,omitempty"`
 }
 
 // playbackKeepAnswer checks and cleans a play answer, and builds the URLs
@@ -1131,19 +1145,22 @@ func playbackKeepAnswer(raw []byte, ask playbackAsked, root string, c *Carrier) 
 			seen := map[string]bool{}
 			for _, e := range list {
 				eo, ok := e.(map[string]any)
-				if !ok {
-					continue
+				if !ok || len(a.Subtitles) == VideoMaxSubtitles {
+					continue // at most 64 entries (video section 5.3)
 				}
 				id, _ := eo["id"].(string)
 				form, _ := eo["form"].(string)
 				if !slices.Contains(ask.CatalogSubtitles, id) || seen[id] || form != "text" && form != "picture" {
 					continue
 				}
-				seen[id] = true
 				sub := playbackSubtitle{ID: id, Form: form}
 				if b, ok := eo["ass"].(bool); ok && b && form == "text" {
 					sub.ASS = true
 				}
+				if !ServedFormOK(ask.CatalogFormats[id], form, sub.ASS) {
+					continue // not section 5.4's form for its format: dropped alone
+				}
+				seen[id] = true
 				a.Subtitles = append(a.Subtitles, sub)
 			}
 		}
@@ -1415,6 +1432,9 @@ func playbackReport(call string, now int64, pb playbackState, raw []byte, c *Car
 		if title, ok = v.(string); !ok {
 			return nil, pbBad("title isn't a string")
 		}
+		if title == "" { // a malformed body, before the playback's state (section 3)
+			return nil, pbBad("title is empty")
+		}
 		hasTitle = true
 	}
 	unchanged := func() ([]byte, error) {
@@ -1480,4 +1500,24 @@ func playbackPurposeOf(text string) string {
 		return p
 	}
 	return "play"
+}
+
+// VideoMaxSubtitles is the most entries an answer's subtitles keeps
+// (video section 5.3).
+const VideoMaxSubtitles = 64
+
+// ServedForm is video section 5.4's table: the form and ass a track of a
+// listed format is served in.
+var ServedForm = map[string][2]string{
+	"subrip": {"text", ""}, "webvtt": {"text", ""}, "mov_text": {"text", ""}, "ttml": {"text", ""},
+	"ass": {"text", "ass"}, "ssa": {"text", "ass"},
+	"hdmv_pgs_subtitle": {"picture", ""}, "dvd_subtitle": {"picture", ""}, "dvb_subtitle": {"picture", ""},
+}
+
+// ServedFormOK says whether an answer's entry of form and ass is the one
+// section 5.4's table gives a track of that format; a format the table
+// doesn't list (or none) takes any.
+func ServedFormOK(format, form string, ass bool) bool {
+	want, listed := ServedForm[format]
+	return !listed || want[0] == form && (want[1] == "ass") == ass
 }
