@@ -789,8 +789,10 @@ the writer, not yet confirmed by the owner):
     whatever its form, plays its first copy (section 5.2; the owner's
     decision of 2026-11-29, which replaced "is left out"). An answer
     entry's `versionId` must be the one its request entry named, when
-    that named one of the track's copies; its `protocol` is `file` only
-    for the delivery `file`, else `hls`.
+    that named one of the track's copies; its `protocol` is `file` for
+    the delivery `file`, and with a capability list for `method`
+    `direct`, else `hls` (section 5.2, as
+    [playing section 2.3](playing.md#23-the-answer)).
 34. **Audio only**: a track's answer carries no `audioTrack`,
     `audioRenditions`, `subtitles` or `fontCount`, and a caller ignores them there (section 5).
 

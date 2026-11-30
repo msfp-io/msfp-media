@@ -406,7 +406,9 @@ the caller presents for a `file` is the copy's exact `size` in the
 listing ([video section 3.2](video.md#32-copies)).
 
 **Purpose and delivery.** Combinations of `purpose` and a `delivery` of
-the list not in this table are refused (`400`); a `delivery` that is a
+the list not in this table are refused (`400`), as is a request without
+`delivery` for a purpose whose row doesn't allow it absent (a
+`download` without `delivery`, say); a `delivery` that is a
 token not of the list gets `409` `delivery-refused` (section 2.1),
 whatever the purpose. A carrier that adds a purpose adds its row:
 
@@ -844,8 +846,8 @@ many, a caller may make.
 - **The request.** A `play` with `purpose` `download` and `delivery`
   `file` (the copy as it is) or `transcode` to a size the request names:
   a `transcode` object with `maxHeight`, `maxBitrateKbps` or both, and
-  its other targets as section 2.7 says. Other deliveries of the list
-  are refused (`400`). `startPositionMs` is ignored: a download is
+  its other targets as section 2.7 says. Other deliveries of the list,
+  and a request without `delivery`, are refused (`400`). `startPositionMs` is ignored: a download is
   served from its beginning.
 - **Limits.** It counts against the carrier's limits for downloads, not
   those for watching; a transcode takes one from the source's budget

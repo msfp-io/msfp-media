@@ -546,9 +546,12 @@ and the ticket with it, when:
 - or for any other ending
   [playing section 5](playing.md#5-a-playbacks-states-and-endings) lists.
 
-A previews ticket is no playback: it counts against no limit, gets no
-`progress` or `stop`, and fetches under it don't make it last longer.
-The third and fourth endings above end it too.
+A previews ticket and an image ticket are no playback: they count
+against no limit, get no `progress` or `stop`, and fetches under them
+don't make them last longer. The third and fourth endings above end
+them too: for an image ticket, the library is the one holding the title
+it names, and a `local` title the caller may no longer see ends it as
+well ([listing section 4.3](listing.md#43-titles-no-public-source-knows-the-description)).
 
 Under a ticket that has stopped working, or for a URL its kind doesn't
 open, the source answers `404`

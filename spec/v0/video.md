@@ -635,7 +635,8 @@ sends a small description of it, for films and series only:
   a local description on to another server, and must never look it up
   elsewhere.
 - Seasons and episodes of a local series carry no description: their
-  numbers name them.
+  numbers name them. Extras under a local title carry none either
+  (section 3.9).
 - Metadata beyond keys stays out everywhere else: these members are
   ignored on any other title.
 
@@ -807,6 +808,10 @@ episodes by the owner's numbers.
 - **The carrier decides** whether a caller may see local titles at
   all, as it decides what else the caller may see; a source sends local
   titles only to a caller the carrier allows them.
+- The seasons, episodes and extras keyed under a local title are local
+  titles too (their keys are of the `local` scheme): the same choice
+  covers them, and an extra goes only while the title it is under goes
+  ([listing section 3.5](listing.md#35-extras)).
 
 Test cases: `localKeys` and `tvdbKeys` in
 [vectors/v0/video.json](../../vectors/v0/video.json).
