@@ -599,6 +599,8 @@ class FakeSource:
                           ("maxBitrateKbps", lambda v: is_int(v) and 1000 <= v <= 10000000 and v % 1000 == 0),
                           ("audioChannels", lambda v: is_int(v) and v in (2, 6, 8)),
                           ("burnSubtitle", lambda v: isinstance(v, str))):
+                if f == "burnSubtitle" and mk == "track":
+                    continue                # ignored on a track: nothing to burn it into (MSFP Media music 5)
                 if f in tr and not ok(tr[f]):
                     return "transcode." + f
         if purpose == "download" and (known or delivery is None) and not (
@@ -661,6 +663,8 @@ class FakeSource:
             return 404, NF
         cp = next((c for c in copies if c["id"] == j.get("versionId")), None) or copies[0]
         tr = j.get("transcode") or {}
+        if music_key(t) == "track":
+            tr = {k: v for k, v in tr.items() if k != "burnSubtitle"}     # ignored on a track (MSFP Media music 5)
         if "audioTrack" in j and not (isinstance(j["audioTrack"], str) and re.fullmatch(r"a(0|[1-9][0-9]{0,2})", j["audioTrack"])):
             return 400, BAD
         if "burnSubtitle" in tr and not re.fullmatch(r"s(0|[1-9][0-9]{0,2})", tr["burnSubtitle"]):
@@ -699,8 +703,13 @@ class FakeSource:
         audio = self._default_audio(cp, j.get("audioTrack"))
         cap = min([x for x in (j.get("maxBitrateKbps", 0), lim["bitrateKbps"]) if x] or [0])
         served_codecs, seg = None, None
-        if delivery in ("file", "remux") and cap and cp["size"] * 8 / cp["durationMs"] > cap:
+        over = cap and (not cp["durationMs"] or cp["size"] * 8 / cp["durationMs"] > cap)
+        if delivery in ("file", "remux") and over:
             return 409, refused             # bandwidth: the copy's overall rate above the cap (2.2 step 7)
+        tcap = min([x for x in (cap, tr.get("maxBitrateKbps", 0)) if x] or [0])    # step 6: the transcode's cap too
+        if purpose == "play" and delivery == "transcode" and tr.get("videoCodec") == "copy" and cp.get("video") and tcap \
+                and (not cp["durationMs"] or cp["size"] * 8 / cp["durationMs"] > tcap):
+            return 409, target              # a copied picture can't be brought within the cap (2.7)
         if delivery:
             method = {"file": "direct", "remux": "remux", "transcode": "transcode"}[delivery]
         elif "capabilities" in j:
@@ -725,7 +734,10 @@ class FakeSource:
         elif not delivery and seg is None:
             seg = None if "baselinemp4" in self.faults else "x/mp2t"
         ts = bool(seg) and seg.endswith("/mp2t")
-        takes = method == "transcode" and not (tr.get("videoCodec") == "copy" and tr.get("audioCodec") == "copy")
+        # A transcode that converts nothing takes none (2.6): video copy, or no
+        # video; audio copy, or no audio track.
+        takes = method == "transcode" and not ((tr.get("videoCodec") == "copy" or not cp.get("video")) and
+                                               (tr.get("audioCodec") == "copy" or not audio))
         if purpose == "play" and takes and \
                 sum(1 for p in mine if p.get("takes") and p["purpose"] == "play") >= lim["transcodes"]:
             return 503, problem(503, "server-busy", "The server is busy; try again shortly")
