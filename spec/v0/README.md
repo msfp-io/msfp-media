@@ -45,8 +45,9 @@ purposes it adds; whether a caller may send a capability list
 ([playing section 2.8](playing.md#28-the-capability-list)); and which
 content parts are on between the two ends.
 
-A carrier states the version of MSFP Media it carries, in its text and
-wherever it announces its versions.
+A carrier states the version of MSFP Media it carries in its text; its
+own versions may imply it (in MSFP, each part's version fixes the MSFP
+Media version that part carries).
 
 ## The documents
 
@@ -121,8 +122,10 @@ section 4 says.
   ([base section 3](base.md#3-unknown-values)), so this is safe.
 - **A new codec, format or scheme** is a registry entry, not a new
   version.
-- **A carrier states** the version of MSFP Media it carries. MSFP
-  states it in its text and in its discovery document.
+- **A carrier states** the version of MSFP Media it carries, in its
+  text. Its own versions may imply it: in MSFP, each part's version
+  fixes the MSFP Media version that part carries, so a part's version
+  announced in `hello` says which MSFP Media version is spoken.
 - Corrections that change nothing an honest sender writes may be made to
   an existing version as errata, listed in that version's changes.
 
