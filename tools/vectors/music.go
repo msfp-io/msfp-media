@@ -501,10 +501,12 @@ func musicQueueAsked(raw []byte) ([]musicAsked, error) {
 		}
 		seen[s] = true
 		a := musicAsked{title: s, delivery: own}
+		// Any string: one naming none of the track's copies, of any form,
+		// plays its first copy (MSFP Media music section 5.2).
 		if vid, present := eo["versionId"]; present {
 			x, ok := vid.(string)
-			if !ok || !musicIDForm.MatchString(x) {
-				return nil, fmt.Errorf("400: queue entry %d: versionId isn't a version ID", i)
+			if !ok {
+				return nil, fmt.Errorf("400: queue entry %d: versionId isn't a string", i)
 			}
 			a.versionID = x
 		}
@@ -608,7 +610,11 @@ func musicKeepQueueAnswer(request, answer []byte) ([]byte, error) {
 		if d == "file" {
 			wantProto = "file"
 		}
-		if !musicIDForm.MatchString(vid) || (asked[at].versionID != "" && vid != asked[at].versionID) ||
+		// The copy the entry named, when it named one of the track's
+		// copies: a version ID the request named is taken to be one, and
+		// one out of the form of version IDs names none (the first plays).
+		named := asked[at].versionID
+		if !musicIDForm.MatchString(vid) || (musicIDForm.MatchString(named) && vid != named) ||
 			!kindIn(method, musicMethods...) || (want != "" && method != want) || proto != wantProto {
 			continue
 		}

@@ -315,9 +315,11 @@ def queue_asked(o):
         seen.add(x)
         vid = None
         if "versionId" in e:
+            # Any string: one naming none of the track's copies, of any form,
+            # plays its first copy (MSFP Media music 5.2).
             vid = e["versionId"]
-            if not isinstance(vid, str) or not OPAQUE.fullmatch(vid):
-                raise QueueRefused(400, "queue entry %d: versionId isn't a version ID" % i)
+            if not isinstance(vid, str):
+                raise QueueRefused(400, "queue entry %d: versionId isn't a string" % i)
         d, mine = own, ""
         if "delivery" in e:
             d = mine = e["delivery"]
@@ -382,7 +384,10 @@ def keep_queue(request, answer):
         vid, method, proto = e.get("versionId"), e.get("method"), e.get("protocol")
         _, want_vid, d = asked[at]
         want = DELIVERY_METHOD.get(d)
-        if not isinstance(vid, str) or not OPAQUE.fullmatch(vid) or (want_vid and vid != want_vid) \
+        # The copy the entry named, when it named one of the track's copies:
+        # one out of the form of version IDs names none (the first plays).
+        named = want_vid if want_vid is not None and OPAQUE.fullmatch(want_vid) else None
+        if not isinstance(vid, str) or not OPAQUE.fullmatch(vid) or (named is not None and vid != named) \
                 or method not in ("direct", "remux", "transcode") or (want and method != want) \
                 or proto != ("file" if d == "file" else "hls"):
             continue

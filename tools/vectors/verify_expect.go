@@ -75,6 +75,38 @@ var expectations = []expected{
 	{file: "v0/playing.json", group: "deliveries", name: "durationMs 0, remux under a cap: its rate unknown, 409 delivery-refused", valid: no, status: 409, typ: "delivery-refused"},
 	// Section 6: a download has no bitrate cap.
 	{file: "v0/playing.json", group: "deliveries", name: "durationMs 0, a download as file: no bitrate cap, served", valid: yes, status: 200, lacks: []string{`"bitrateCapKbps"`}},
+	// Section 2.7: video copy of a copy within the cap is served (the rate equal to the cap is within).
+	{file: "v0/playing.json", group: "deliveries", name: "videoCodec copy at a cap equal to the copy's overall rate: served", valid: yes, status: 200, has: []string{`"videoCodec":"copy"`}},
+	// Section 2.7 and step 7: a copied picture can't meet the cap: target-refused, as a file or remux is refused.
+	{file: "v0/playing.json", group: "deliveries", name: "videoCodec copy above the cap: 409 target-refused", valid: no, status: 409, typ: "target-refused"},
+	// Step 6: transcode.maxBitrateKbps is one of the caps, the lowest wins.
+	{file: "v0/playing.json", group: "deliveries", name: "videoCodec copy above transcode.maxBitrateKbps: 409 target-refused", valid: no, status: 409, typ: "target-refused"},
+	// Step 6: the carrier's cap (MSFP: bitrateKbps) too.
+	{file: "v0/playing.json", group: "deliveries", name: "videoCodec copy above the carrier's bitrateKbps: 409 target-refused", valid: no, status: 409, typ: "target-refused"},
+	// Step 7 and video 3.8: durationMs 0 is above any cap.
+	{file: "v0/playing.json", group: "deliveries", name: "videoCodec copy of a copy with durationMs 0 under a cap: its rate unknown, 409 target-refused", valid: no, status: 409, typ: "target-refused"},
+	// Section 2.6: an audio-only copy with audio copy converts nothing, so takes no transcode.
+	{file: "v0/playing.json", group: "deliveries", name: "a track, audioCodec copy: nothing converted, no transcode taken", valid: yes, status: 200, lacks: []string{`"transcodes"`}},
+	// The same for a video title's copy with no video (a theme song); videoCodec is ignored there.
+	{file: "v0/playing.json", group: "deliveries", name: "a theme song, audioCodec copy: nothing converted, no transcode taken", valid: yes, status: 200, lacks: []string{`"transcodes"`, `"videoCodec"`}},
+	// Section 2.6: a track's audio converted is a transcode, refused when none is free.
+	{file: "v0/playing.json", group: "deliveries", name: "a track, audioCodec aac with the transcodes all used: 503 server-busy", valid: no, status: 503, typ: "server-busy"},
+	// Music 5: burnSubtitle on a track is ignored, whatever it holds.
+	{file: "v0/playing.json", group: "deliveries", name: "a track, burnSubtitle: ignored, nothing to burn it into", valid: yes, status: 200, lacks: []string{`burnSubtitle`}},
+	// The same, a value that would be malformed on video.
+	{file: "v0/playing.json", group: "deliveries", name: "a track, a malformed burnSubtitle: ignored", valid: yes, status: 200, lacks: []string{`burnSubtitle`}},
+	// The same, a value that isn't a string.
+	{file: "v0/playing.json", group: "deliveries", name: "a track, a burnSubtitle that isn't a string: ignored", valid: yes, status: 200},
+	// Section 2.2 step 4 and music 5.2: a queue entry's versionId of any form, naming no copy, plays the first.
+	{file: "v0/playing.json", group: "queueEntries", name: "an entry's versionId of any form, naming no copy: its first", valid: yes, status: 200, has: []string{`"versionId":"Tb1"`}},
+	// The same, longer than a version ID may be.
+	{file: "v0/playing.json", group: "queueEntries", name: "an entry's versionId of 65 characters: its first", valid: yes, status: 200, has: []string{`"versionId":"Tb1"`}},
+	// Section 2.2 step 4: the request's own versionId of any form plays the first copy.
+	{file: "v0/playing.json", group: "requests", name: "versionId of any form, naming no copy: the first copy", valid: yes, status: 200, has: []string{`"versionId":"Hd8kQ2mZ"`}},
+	// Section 2.3: an answer's audioTrack that isn't a string refuses the answer.
+	{file: "v0/playing.json", group: "answers", name: "audioTrack that isn't a string: refused", valid: no},
+	// Section 2.3: a string of another form than a<n> is cleared.
+	{file: "v0/playing.json", group: "answers", name: "audioTrack of another form: cleared", valid: yes, lacks: []string{`"audioTrack"`}},
 	// Section 2.7: a copy already within the baseline is left unchanged, a remux, no transcode.
 	{file: "v0/playing.json", group: "baseline", name: "H.264 High 4.0, 8-bit, SDR in BT.709, AAC-LC stereo at 48 kHz: left unchanged, a remux, no transcode taken", valid: yes, status: 200,
 		has: []string{`"video":"copy"`, `"audio":"copy"`}, lacks: []string{`"transcodes"`}},
@@ -161,6 +193,16 @@ var expectations = []expected{
 	{file: "v0/music.json", group: "queue", name: "an album in the queue: refused", valid: no},
 	// Music 5.2: the request's title isn't repeated in its queue.
 	{file: "v0/music.json", group: "queue", name: "title itself in the queue: refused", valid: no},
+	// Music 5.2: a queue entry's versionId may be any string; one naming no copy plays the first.
+	{file: "v0/music.json", group: "queue", name: "a versionId out of form: accepted, the track's first copy plays", valid: yes},
+	// The same, longer than a version ID may be.
+	{file: "v0/music.json", group: "queue", name: "a versionId of 65 characters: accepted, the track's first copy plays", valid: yes},
+	// The same, empty.
+	{file: "v0/music.json", group: "queue", name: "an empty versionId: accepted, the track's first copy plays", valid: yes},
+	// Music 5.2: a versionId that isn't a string is malformed.
+	{file: "v0/music.json", group: "queue", name: "a versionId that isn't a string: refused", valid: no},
+	// Music 5.2: an entry whose versionId named no copy plays the first; the caller keeps it.
+	{file: "v0/music.json", group: "queue", name: "an entry whose request named a versionId out of form: the first copy it plays kept", valid: yes, has: []string{`"versionId":"v1","method":"transcode"`, `"versionId":"v1","method":"direct"`}},
 	// Music 5.2: one track of the request.
 	{file: "v0/music.json", group: "queue", name: "one track", valid: yes},
 	// Video 3.8: durationMs 0 to 8,640,000,000.

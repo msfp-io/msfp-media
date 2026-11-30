@@ -690,8 +690,14 @@ func playbackStart(ctx playbackContext, lim playbackLimits, use playbackUse, o m
 		}
 		return s, pbRefuse(404, "not-found", "no copy of that key is offered")
 	}
-	// Step 4: the copy, then malformed track IDs and burnSubtitle.
+	// Step 4: the copy (versionId of any form: one naming none of the
+	// copies plays the first), then malformed track IDs and burnSubtitle.
+	// On a music track burnSubtitle is ignored, whatever it holds: there
+	// is no picture to burn it into (MSFP Media music section 5).
 	c := playbackPickCopy(copies, versionID)
+	if t := s.Transcode; t != nil && part == "music" {
+		t.burn, t.hasBurn = nil, false
+	}
 	if hasAudio && !playbackAudioForm.MatchString(audioTrack) {
 		return s, pbBad("audioTrack isn't a and a number from 0 to 999")
 	}
@@ -828,6 +834,12 @@ func playbackStart(ctx playbackContext, lim playbackLimits, use playbackUse, o m
 		if videoCopy && t.BurnSubtitle != "" {
 			return target("burnSubtitle with video copy")
 		}
+		// A copied picture can't be brought within the cap: video copy of
+		// a copy whose overall rate is above it is refused, as a file or a
+		// remux is for bandwidth (section 2.7).
+		if videoCopy && playbackOverCap(s.Purpose, s.BitrateCapKbps, c.Size, c.DurationMs) {
+			return target("video copy of a copy whose overall rate is above the cap")
+		}
 		if hasVideo && !videoCopy && t.Range != "" {
 			if !slices.Contains(playbackRanges, t.Range) {
 				return target("a range other than sdr or keep")
@@ -877,9 +889,10 @@ func playbackStart(ctx playbackContext, lim playbackLimits, use playbackUse, o m
 				t.AudioChannels = playbackBaselineChannels
 			}
 		}
-		// A transcode whose video is copy counts as one only when its
-		// audio is converted.
-		needsTranscode = !(videoCopy && (audioCopy || !hasTrack))
+		// A transcode counts as one only when it converts a stream: its
+		// video copy (or no video), its audio copy (or no audio track)
+		// convert nothing (section 2.6).
+		needsTranscode = !((videoCopy || !hasVideo) && (audioCopy || !hasTrack))
 	}
 	// Without delivery, the baseline: a stream already within it is left
 	// unchanged, unless the copy's overall rate is above the cap: then the

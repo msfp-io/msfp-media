@@ -406,7 +406,8 @@ A track, of either scheme, shows its album's art.
   a request for a track names no `audioTrack` and no subtitle to burn
   in, and its answer carries no `audioTrack`, `audioRenditions`,
   `subtitles` or `fontCount`; a caller ignores them in a
-  track's answer. A track's copies carry no chapters, skip markers or
+  track's answer. A `transcode.burnSubtitle` in a track's request is
+  ignored, whatever it holds: there is no picture to burn it into. A track's copies carry no chapters, skip markers or
   `previewLayout` (section 3.3).
 - **The caller chooses.** It has every copy's facts and knows
   its player: it names the copy with `versionId` and asks for what it
@@ -432,6 +433,8 @@ A track, of either scheme, shows its album's art.
 - **A transcode** of a track acts through the audio targets of
   [playing section 2.7](playing.md#27-delivery): `audioCodec` (a
   registry token, or `copy`), `maxBitrateKbps` and `audioChannels`.
+  With `audioCodec` `copy` it converts nothing, and takes no transcode
+  ([playing section 2.6](playing.md#26-choosing-the-copy-and-the-tracks)).
 - **Gapless** playback needs the next track's bytes before the current
   one ends (section 5.2).
 - A caller that plays an album without a queue calls `play` for
@@ -462,7 +465,7 @@ Request entry:
 | Field | Type | Required | Content |
 |-------|------|----------|---------|
 | `title` | string | yes | a track key, as the source sent it in `titles` |
-| `versionId` | string | no | the copy to play, a version ID ([playing section 2.3](playing.md#23-the-answer)); absent: the track's first copy, the owner's preferred |
+| `versionId` | string | no | the copy to play, a version ID ([playing section 2.3](playing.md#23-the-answer)); any string: one that names none of the track's copies, of whatever form, plays its first copy; absent: the track's first copy, the owner's preferred |
 | `delivery` | string | no | `file`, `remux` or `transcode`, as the request's; absent: the request's |
 | `mediaType` | string | with the entry's `delivery` `remux` only, and then required | the remux's media type, as the request's (section 5) |
 | `transcode` | transcode object | no; with the entry's `delivery` `transcode` only | the transcode's targets, as the request's |
@@ -479,8 +482,9 @@ Request entry:
 - The source refuses the request (`400`) when `queue` isn't an
   array, holds more than 5 entries, or holds an entry that isn't an
   object, whose `title` isn't a track key in canonical form (section 2),
-  is `title` itself or a repeat, or whose `versionId`, `delivery`,
-  `mediaType` or `transcode` is malformed or out of its combination, as
+  is `title` itself or a repeat, whose `versionId` isn't a string, or
+  whose `delivery`, `mediaType` or `transcode` is malformed or out of
+  its combination, as
   [playing section 2.2](playing.md#22-what-the-source-does)
   says of the request's own. An entry's `delivery`, `mediaType` or
   transcode codec that is well formed but one the source doesn't
@@ -490,8 +494,8 @@ Request entry:
 - A track of the queue outside what the caller may see, or that the
   source can't play, is left out of the
   answer; the request isn't refused for it. An entry whose `versionId`
-  names none of the track's copies plays its first copy, as `play`'s own
-  `versionId` does ([playing section 2.6](playing.md#26-choosing-the-copy-and-the-tracks)).
+  names none of the track's copies, whatever its form, plays its first
+  copy, as `play`'s own `versionId` does ([playing section 2.6](playing.md#26-choosing-the-copy-and-the-tracks)).
 - **One playback.** The playback, queue included, is one playback, and
   a converted one when any of its tracks is converted: a carrier that
   counts playbacks counts it so. It stays live
@@ -513,7 +517,7 @@ Answer entry:
 | Field | Type | Content | What the caller requires or does |
 |-------|------|---------|-------------------------------------------|
 | `title` | string | its track key | must be one of the request's `queue` entries, each once, in the request's order |
-| `versionId` | string | the copy playing | the form of version IDs ([playing section 2.3](playing.md#23-the-answer)); when the request's entry named one, that one |
+| `versionId` | string | the copy playing | the form of version IDs ([playing section 2.3](playing.md#23-the-answer)); when the request's entry named one of the track's copies, that one |
 | `method` | string | `direct`, `remux` or `transcode` | with a delivery for the entry (its own or the request's), the one asked (`direct` for `file`); with a capability list, the one the source chose |
 | `protocol` | string | `hls` or `file` | `file` with the entry's delivery `file`; with a capability list, `file` with `method` `direct` ([playing section 2.3](playing.md#23-the-answer)); else `hls` |
 
@@ -781,9 +785,23 @@ the writer, not yet confirmed by the owner):
 33. **Queue entries**: an entry's `delivery`, `mediaType` and
     `transcode` are checked as the request's own, with the same
     refusals (`400`, then `409` `delivery-refused` or `target-refused`) for the whole
-    `play`; an entry whose `versionId` isn't one of the track's copies
-    is left out. An answer entry's `versionId` must be the one its
-    request entry named, if any; its `protocol` is `file` only for the
-    delivery `file`, else `hls`.
+    `play`; an entry whose `versionId` names none of the track's copies,
+    whatever its form, plays its first copy (section 5.2; the owner's
+    decision of 2026-11-29, which replaced "is left out"). An answer
+    entry's `versionId` must be the one its request entry named, when
+    that named one of the track's copies; its `protocol` is `file` only
+    for the delivery `file`, else `hls`.
 34. **Audio only**: a track's answer carries no `audioTrack`,
     `audioRenditions`, `subtitles` or `fontCount`, and a caller ignores them there (section 5).
+
+**The owner's decisions of 2026-11-29**, from a review of the specs and
+of the vectors:
+
+35. **A queue entry's `versionId`** may be any string: one that names
+    none of the track's copies, malformed or not, plays its first copy,
+    as `play`'s own (section 5.2; item 33).
+36. **`audioCodec` `copy`** of a track converts nothing and takes no
+    transcode, as video `copy` with audio `copy` doesn't (section 5;
+    [playing section 2.6](playing.md#26-choosing-the-copy-and-the-tracks)).
+37. **`transcode.burnSubtitle`** in a track's request is ignored: there
+    is nothing to burn it into (section 5).

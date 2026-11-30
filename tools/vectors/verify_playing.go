@@ -115,9 +115,11 @@ func verifyPlaying(read func(string) []byte) []error {
 						bad("%s: a baseline remux takes a transcode, or a conversion none", where)
 					}
 				}
-				// A transcode copying both streams takes no transcode.
-				if t := s.Transcode; t != nil && t.VideoCodec == "copy" && t.AudioCodec == "copy" && s.Transcodes != "" {
-					bad("%s: video and audio copy take a transcode", where)
+				// A transcode that converts nothing takes no transcode: each
+				// stream copy, or one the copy lacks (its target left empty).
+				if t := s.Transcode; t != nil && (t.VideoCodec == "copy" || t.VideoCodec == "") &&
+					(t.AudioCodec == "copy" || t.AudioCodec == "") && s.Transcodes != "" {
+					bad("%s: a transcode converting nothing takes a transcode", where)
 				}
 				// No capabilities: the source never keeps them.
 				if strings.Contains(c.Output, "capabilities") {

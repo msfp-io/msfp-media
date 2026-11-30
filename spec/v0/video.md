@@ -422,8 +422,10 @@ players test a stream against before playing it.
   sent when known.
 - **The chroma format.** For `hevc` with a `general_profile_idc` of 4 or
   more, the constraint bytes are required; for `av1` and `vp9` on a
-  stream that isn't 4:2:0, the long form is required. Elsewhere the
-  profile tells it.
+  stream that isn't 4:2:0, the long form is required. AV1 profile 1
+  (High) is never 4:2:0, so its `codecs` is always the long form: in the
+  short form, `av01.1.…` can't play as it is, nor can VP9's profiles 1
+  and 3. Elsewhere the profile tells it.
 - **Tolerance.** Profile, level and (AV1, VP9) bit depth must be the
   stream's own, as must the parts the previous point requires. The rest
   may be inferred, and a consumer ignores it: H.264 constraint flags (the

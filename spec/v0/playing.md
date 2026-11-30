@@ -83,7 +83,7 @@ one viewer session.
 | `audioRenditions` | boolean | no | `true`: when served as HLS, every audio track of the copy as a rendition ([fetching section 3.1](fetching.md#31-hls-playlists)), so that switching tracks needs no new playback; the answer says whether the source made them (section 2.3) |
 | `startPositionMs` | integer | no | where to start, in milliseconds; 0 to 8,640,000,000 (100 days) |
 | `maxBitrateKbps` | integer | no | the viewer's bitrate cap, kbit/s; 0 to 10,000,000; 0 means none |
-| `versionId` | string | no | the copy to play: a copy's `id` in the listing; without it, the first copy (section 2.6) |
+| `versionId` | string | no | the copy to play: a copy's `id` in the listing; any string, one that names none of the copies, of whatever form, plays the first copy; without it, the first copy (section 2.6) |
 | `audioTrack` | string | no | the audio track to play: a track ID of that copy in the listing, `a` and a number from 0 to 999 without leading zeros (`a01` is invalid); without it, the file's default audio (section 2.6) |
 | `replaces` | string | no | the playback ID of a live playback of this caller that this one replaces (a change of track, copy, delivery or quality), `^[A-Za-z0-9_-]{1,64}$` (section 2.3) |
 
@@ -138,7 +138,8 @@ combinations of `purpose` and `delivery`, unknown values), and
    may see. None: `404` (`gone` when it held the title for this caller
    and no longer does, [base section 4](base.md#4-refusals)).
 4. It takes the copy `versionId` names, if it is one of them; else the
-   first copy (section 2.6). Then it refuses (`400`) a malformed
+   first copy (section 2.6), whatever the form of `versionId`: it is
+   never malformed as a string. Then it refuses (`400`) a malformed
    `audioTrack`, and a malformed `transcode.burnSubtitle`: `s` and a
    number from 0 to 999 without leading zeros. A track ID's number has
    no leading zeros, like other numbers of the language: `a01` and
@@ -160,7 +161,8 @@ combinations of `purpose` and `delivery`, unknown values), and
    `409` `target-refused` a target it doesn't make: a remux's media
    type, a remux or transcode whose segment format can't carry the
    copy's streams (`mp2t` of DTS or FLAC), a transcode codec, a `copy`
-   or a `range` (sections 2.1 and 2.7), or a subtitle to burn
+   or a `range` (sections 2.1 and 2.7), video `copy` of a copy whose
+   overall rate is above the cap of step 6 (section 2.7), or a subtitle to burn
    ([video section 5.1](video.md#51-the-request)). It never serves another delivery than the
    one asked. With `capabilities`, it picks the delivery as section 2.8
    says. With neither, it serves the baseline (section 2.7).
@@ -194,7 +196,7 @@ and cleans every field, as listed.
 | `etag` | string | the `etag` of the copy playing, as the listing gives it | must be 1 to 64 characters of `A–Z a–z 0–9 - _` |
 | `positionMs` | integer | where the playback starts, in the copy | required, an integer from 0 to 8,640,000,000 (100 days) |
 | `versionId` | string | the copy playing | required, must match `^[A-Za-z0-9_-]{1,64}$` |
-| `audioTrack` | string, optional | the audio track playing, `a<n>` | another form: cleared |
+| `audioTrack` | string, optional | the audio track playing, `a<n>` | not a string: refused; a string of another form: cleared |
 | `audioRenditions` | boolean, optional | `true`: the playlist carries every audio track as a rendition ([fetching section 3.1](fetching.md#31-hls-playlists)); `false` or absent: the source made none | anything but a boolean: refused; `true` with `protocol` `file`: dropped |
 | `maxBitrateKbps` | integer, optional | the cap in effect | not an integer: refused; out of 0 to 10,000,000: dropped |
 | `progressSeconds` | integer, optional | how often the source wants a `progress` report, in seconds (section 3); a source that sends it must send 45 to 120 | 45 to 120; absent, not an integer or out of range: 60 |
@@ -231,7 +233,9 @@ IDs (`a<n>`, `s<n>`) are those of the copy in the listing
 ([video section 3.3](video.md#33-streams-and-tracks)).
 
 When the answer breaks a "must" above, the caller sends `stop` for that
-`id` and gives up.
+`id` and gives up. A member of the wrong JSON type is refused where the
+table says so: an `audioTrack` that isn't a string refuses the answer,
+while a string of another form than `a<n>` is only cleared.
 
 **Replacing a playback.** To change the audio track, the version, the
 delivery or the quality, the caller starts a new playback with `play`,
@@ -308,8 +312,8 @@ its device. The source only plays what it is asked.
 - The listing gives a title's `copies` in the source's order of
   preference, best first ([video section 3.7](video.md#37-the-order-of-copies)).
 - **The copy.** A `versionId` that names one of the title's copies: that
-  copy plays. Without one, or with one that names none of them, the
-  first copy plays.
+  copy plays. Without one, or with one that names none of them,
+  whatever its form, the first copy plays.
 - **The audio.** An `audioTrack` that names an audio track of that copy:
   that track plays. Without one, or with one that isn't a track of the
   copy, the file's default audio plays: the track the file marks
@@ -329,8 +333,9 @@ the one chosen as above, which the player starts with.
 `capabilities`, as the source picks (section 2.8). With neither, the
 baseline (section 2.7): `method` is `direct` or `remux` when the copy's
 streams already are within the baseline, and `transcode` otherwise. A
-transcode whose video is `copy` counts as a transcode only when its
-audio is converted (section 2.7). The limits then decide:
+transcode counts as one only when it converts a stream: with its video
+`copy`, or for a copy with no `video`, only when its audio is converted
+(section 2.7). The limits then decide:
 
 | What the copy and track need | Limits | Result |
 |------------------------------|--------|--------|
@@ -347,8 +352,11 @@ transcode from then on, when the source can tell.
 
 A `play` with `delivery` `file` or `remux` never transcodes: it is how a
 caller forbids a transcode. One with `delivery` `transcode` needs a
-transcode free, as the second and third rows say, unless its video and
-its audio are both `copy`.
+transcode free, as the second and third rows say, unless it converts
+nothing: its video `copy` or the copy with no `video`, and its audio
+`copy` or the copy with no audio track. So an audio-only copy asked
+with `audioCodec` `copy` takes no transcode, as video `copy` with audio
+`copy` doesn't.
 
 The source doesn't fall back to another copy, track or quality to avoid
 a transcode.
@@ -442,8 +450,13 @@ value.
   can't carry it. A copied stream takes none of the targets that would
   change it (`maxHeight` on video, `audioChannels` on audio).
   `burnSubtitle` with video `copy` is refused, `409` `target-refused`.
-  A transcode whose video is `copy` counts as a transcode (section 2.6)
-  only when its audio is converted.
+  Video `copy` of a copy whose overall rate, `size` × 8 / `durationMs`,
+  is above the cap of section 2.2, step 6 (a `durationMs` of 0 is above
+  any cap) is refused, `409` `target-refused`, as a `file` or a `remux`
+  of it is refused for bandwidth: a copied picture can't be brought
+  within the cap. A transcode whose video is `copy`, or of a copy with
+  no `video`, counts as a transcode (section 2.6) only when its audio is
+  converted: `audioCodec` `copy` of an audio-only copy converts nothing.
 - **`range`.** Dolby Vision is dropped unless the video is `copy`. A
   source that can't make the range asked: `409` `target-refused`.
 - **Exactly as asked.** The source converts to exactly the targets
@@ -920,6 +933,20 @@ Test cases: `downloads` in
    Dolby Vision condition is the stream's `dv`; `transfers` are 0 to
    255; a bare four-character audio `codecs` also matches its lowercase
    form.
+5. **Owner's decisions of 2026-11-29**, from a review of the specs and
+   of the vectors: a requested `versionId`, in `play` and in a queue
+   entry, may be any string, and one that names none of the copies, of
+   whatever form, plays the first copy (section 2.2, step 4;
+   [music section 5.2](music.md#52-the-queue)); a transcode that
+   converts nothing, an audio-only copy with `audioCodec` `copy` among
+   them, takes no transcode (sections 2.6, 2.7); video `copy` of a copy
+   above the cap is refused with `target-refused` (sections 2.2 step 7,
+   2.7); an answer's `audioTrack` that isn't a string refuses the
+   answer, one of another form is cleared (section 2.3);
+   `transcode.burnSubtitle` on a music track is ignored
+   ([music section 5](music.md#5-playing-a-track)); an AV1 profile 1
+   `codecs` in the short form stays refused, since profile 1 is never
+   4:2:0 ([video section 3.5](video.md#35-names)).
 
 The choices made while MSFP version 0 was written, for the rules that
 moved here, stay listed in MSFP's
