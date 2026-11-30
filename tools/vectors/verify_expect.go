@@ -67,11 +67,11 @@ var expectations = []expected{
 	{file: "v0/playing.json", group: "deliveries", name: "no audio track, remux to video/mp2t: its video alone carried", valid: yes, status: 200, has: []string{`"delivery":"remux"`}},
 	// Section 2.6: video and audio both copy (no audio to convert): nothing converted, no transcode.
 	{file: "v0/playing.json", group: "deliveries", name: "no audio track, transcode with videoCodec copy: nothing converted, no transcode taken", valid: yes, status: 200, lacks: []string{`"transcodes"`}},
-	// Video 3.8 (durationMs 0: unknown duration): without a cap, served.
+	// Video 3.2 (durationMs 0: unknown duration): without a cap, served.
 	{file: "v0/playing.json", group: "deliveries", name: "durationMs 0, file with no cap: served", valid: yes, status: 200},
-	// Video 3.8: an unknown rate is never within a cap.
+	// Video 3.2: an unknown rate is never within a cap.
 	{file: "v0/playing.json", group: "deliveries", name: "durationMs 0, file under a cap: its rate unknown, 409 delivery-refused", valid: no, status: 409, typ: "delivery-refused"},
-	// Video 3.8 and step 6: the same for a remux.
+	// Video 3.2 and step 6: the same for a remux.
 	{file: "v0/playing.json", group: "deliveries", name: "durationMs 0, remux under a cap: its rate unknown, 409 delivery-refused", valid: no, status: 409, typ: "delivery-refused"},
 	// Section 6: a download has no bitrate cap.
 	{file: "v0/playing.json", group: "deliveries", name: "durationMs 0, a download as file: no bitrate cap, served", valid: yes, status: 200, lacks: []string{`"bitrateCapKbps"`}},
@@ -83,7 +83,7 @@ var expectations = []expected{
 	{file: "v0/playing.json", group: "deliveries", name: "videoCodec copy above transcode.maxBitrateKbps: 409 target-refused", valid: no, status: 409, typ: "target-refused"},
 	// Step 6: the carrier's cap (MSFP: bitrateKbps) too.
 	{file: "v0/playing.json", group: "deliveries", name: "videoCodec copy above the carrier's bitrateKbps: 409 target-refused", valid: no, status: 409, typ: "target-refused"},
-	// Step 7 and video 3.8: durationMs 0 is above any cap.
+	// Step 7 and video 3.2: durationMs 0 is above any cap.
 	{file: "v0/playing.json", group: "deliveries", name: "videoCodec copy of a copy with durationMs 0 under a cap: its rate unknown, 409 target-refused", valid: no, status: 409, typ: "target-refused"},
 	// Section 2.6: an audio-only copy with audio copy converts nothing, so takes no transcode.
 	{file: "v0/playing.json", group: "deliveries", name: "a track, audioCodec copy: nothing converted, no transcode taken", valid: yes, status: 200, lacks: []string{`"transcodes"`}},
@@ -138,7 +138,7 @@ var expectations = []expected{
 		has: []string{`"video":"copy"`, `"method":"remux"`}, lacks: []string{`"audio":`, `"transcodes"`}},
 	// Section 2.2 step 8: the transcode budget used: 503 server-busy.
 	{file: "v0/playing.json", group: "baseline", name: "HEVC with the transcodes all used: 503 server-busy", valid: no, status: 503, typ: "server-busy"},
-	// Video 3.8: an unknown rate is never within a cap, so the picture is converted.
+	// Video 3.2: an unknown rate is never within a cap, so the picture is converted.
 	{file: "v0/playing.json", group: "baseline", name: "durationMs 0 under a cap: its rate unknown, never within the cap, the picture converted", valid: yes, has: []string{`"video":"h264"`}},
 	// Section 6: a download without delivery is refused (the purpose table lists file and transcode only).
 	{file: "v0/playing.json", group: "downloads", name: "no delivery: 400", valid: no, status: 400},
