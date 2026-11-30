@@ -10,7 +10,38 @@ lyrics requests, copies' previews request). Test code: never a server
 for real use.
 
 faults: deliberate faults for the self-test's second pass (selftest.py
-says which checks each must make fail)."""
+says which checks each must make fail).
+
+MSFP's fake server (msfp-spec, conformance/msfpconf/fake.py) began as
+this one. The language's rules both follow are kept once, in the
+functions under "shared with MSFP's fake" below, which it imports: the
+baseline (within_baseline), the default audio (default_audio), the cap
+(over_cap), byte ranges (byte_range), the master playlist
+(master_playlist), a local title's image (has_image), the operator's
+change and the titles it removes (change_titles, GONE_KEYS), the gone
+refusal and the lyrics answer; its methods _copies, _gone, _baseline,
+_report_refusal, close and file_bytes are written as this one's. A rule
+of the language fixed in one fake is fixed in the other. They differ on
+purpose where the two suites test different things:
+
+- the carrier: this one is a product's API (a bearer token, its own
+  paths, an {id} in progress's and stop's paths, libraries over GET too,
+  its own limit refusal 409 too-many-playbacks, plain http, one caller);
+  MSFP's signs its answers, keeps a state per peer (its playbacks,
+  downloads, scans and the local switch), refuses a part not on with 404
+  not-supported and a browser's fetch, and adds the scan purpose
+  (playback 8: scanBytes, reads cut, 416);
+- the capability list (MSFP Media playing 2.8): only this one takes it
+  (read_capabilities, pick, the codecs a pick serves in the master
+  playlist), with the copies its checks need: a Dolby Vision film
+  (movie/tmdb/27205) and a local copy whose listing leaves out facts
+  (_sparse); MSFP refuses a list, so its fake has neither;
+- the faults: each fake honours the faults its own self-test runs. The
+  gone faults (nogone, nogoneimage, nogonepreviews, nogonelyrics) are
+  honoured by both, and run by MSFP's self-test;
+- the titles: MSFP's carry kind and local (the peer's local switch),
+  which _shown leaves out of the answer; this one's carry neither (the key
+  names the kind, the scheme local)."""
 
 import http.server
 import os
@@ -92,6 +123,109 @@ def ts_playlist(body):
     """The vectors' media playlist in MPEG-TS segments: no #EXT-X-MAP, .ts names (playing 2.7: the baseline's)."""
     lines = [x for x in body.decode().split("\n") if not x.startswith("#EXT-X-MAP")]
     return "\n".join(x[:-4] + ".ts" if x.endswith(".mp4") and not x.startswith("#") else x for x in lines).encode()
+
+
+# ---- shared with MSFP's fake (msfp-spec, conformance/msfpconf/fake.py imports them) ---------------
+# The rules of the language both fakes follow alike, kept here once so that a
+# fix reaches both.
+
+GONE = problem(404, "gone", "No longer held")
+# The titles the operator's change removes (T9): a film, a local film with an
+# image and previews, a track with lyrics; the gone checks (PB27, I4, PV4,
+# MU5) ask about them.
+GONE_KEYS = ("movie/tmdb/603", "movie/local/r7Kx2Mn4", "track/mb/0c000000-0000-4000-8000-000000000005")
+LYRICS = dumps({"structuredLyrics": [{"lang": "en", "synced": True, "line": [
+    {"start": 0, "value": "I am just a poor boy"}, {"start": 4000, "value": ""}]}]})
+
+
+def change_titles(fake):
+    """The operator's change (T9), under the fake's lock: a film added, the
+    titles of GONE_KEYS removed, all at a new seq. The fake held them for
+    its callers, no longer: play, image, previews and lyrics answer gone
+    (MSFP Media base 4)."""
+    fake.seq += 1
+    fake.titles["movie/tmdb/680"] = {"library": fake.libraries[0]["id"], "copies": [
+        {"id": "v_680", "durationMs": 8340000, "mediaType": "video/matroska", "size": 1000000, "etag": "f680",
+         "audioTracks": [{"id": "a0", "language": "en", "codec": "aac", "codecs": "mp4a.40.2"}]}]}
+    fake.changes["movie/tmdb/680"] = fake.seq
+    for k in GONE_KEYS:
+        fake.titles.pop(k, None)
+        fake.gone.add(k)
+        fake.changes[k] = fake.seq
+
+
+def within_baseline(cp, track):
+    """MSFP Media playing 2.7: the copy's video and the audio track playing are
+    within the baseline (H.264 up to High 4.1, 8-bit, progressive, H.273
+    1/1/1; AAC-LC, at most 2 channels and 48 kHz)."""
+    v = cp.get("video")
+    if v:
+        m = _AVC.fullmatch(v.get("codecs") or "")
+        col = v.get("colour") or {}
+        if v.get("codec") != "h264" or not m or int(m.group(2), 16) not in (66, 77, 100) or \
+                not 10 <= int(m.group(3), 16) <= 41 or v.get("bitDepth") != 8 or v.get("interlaced") or \
+                (col.get("primaries"), col.get("transfer"), col.get("matrix")) != (1, 1, 1):
+            return False
+    return track is None or (track.get("codec") == "aac" and track.get("codecs") == "mp4a.40.2"
+                             and 1 <= track.get("channels", 0) <= 2 and 1 <= track.get("sampleRate", 0) <= 48000)
+
+
+def default_audio(cp, asked):
+    """MSFP Media playing 2.6: the track named, else the file's default audio
+    (the track marked default, else the first); an audio-only copy without
+    tracks (a music track's) is its own audio."""
+    tracks = cp.get("audioTracks") or []
+    if not tracks and cp.get("codec"):
+        return {k: cp[k] for k in ("codec", "codecs", "channels", "sampleRate", "bitDepth") if k in cp}
+    return next((a for a in tracks if a["id"] == asked), None) or next(
+        (a for a in tracks if a.get("default")), tracks[0] if tracks else None)
+
+
+def over_cap(cp, cap):
+    """MSFP Media playing 2.2 step 7: the copy's overall rate, size x 8 /
+    durationMs, above the cap (0: none); a durationMs of 0 is above any cap."""
+    return bool(cap) and (not cp["durationMs"] or cp["size"] * 8 / cp["durationMs"] > cap)
+
+
+def byte_range(rng, total):
+    """MSFP Media fetching 2.1: (start, end) of one well-formed, satisfiable Range, or None (416)."""
+    if len(rng) != 1:
+        return None
+    m = re.fullmatch(r"bytes=([0-9]{1,15})-([0-9]{1,15})?|bytes=-([0-9]{1,15})", rng[0])
+    if not m:
+        return None
+    if m.group(3) is not None:
+        cnt = int(m.group(3))
+        if cnt < 1 or total == 0:
+            return None
+        return max(total - cnt, 0), total - 1
+    start = int(m.group(1))
+    end = int(m.group(2)) if m.group(2) is not None else total - 1
+    if (m.group(2) is not None and start > end) or start >= total:
+        return None
+    return start, min(end, total - 1)
+
+
+def master_playlist(p):
+    """A playback's master playlist: its audio renditions when made, the
+    codecs it serves (the copy's own for a list's pick; H.264 and AAC
+    otherwise)."""
+    lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-INDEPENDENT-SEGMENTS"]
+    audio = p["copy"].get("audioTracks") or [] if p.get("renditions") else []
+    for i, a in enumerate(audio):
+        lines.append('#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="%s",%sDEFAULT=%s,AUTOSELECT=YES,%sURI="%s.m3u8"' % (
+            a["id"], 'LANGUAGE="%s",' % a["language"] if a.get("language") else "", "YES" if i == 0 else "NO",
+            'CHANNELS="%d",' % a["channels"] if a.get("channels") else "", a["id"]))
+    lines.append('#EXT-X-STREAM-INF:BANDWIDTH=5000000,CODECS="%s",RESOLUTION=1920x1080%s' % (
+        ",".join(p.get("codecs") or ("avc1.640028", "mp4a.40.2")), ',AUDIO="audio"' if audio else ""))
+    lines.append("v0.m3u8")
+    return ("\n".join(lines) + "\n").encode()
+
+
+def has_image(key, t):
+    """MSFP Media listing 4.4: a local film, series, artist or album whose description says image: true."""
+    return bool(t) and key.split("/")[1:2] == ["local"] and kind_of(key)[0] in ("movie", "series", "artist", "album") \
+        and t.get("image") is True
 
 
 def _sparse(c):
@@ -362,6 +496,9 @@ class FakeSource:
             "movie/tmdb/27205": {"library": L0, "copies": [dv_copy("d_8", 8, 1, "dv8"), dv_copy("d_5", 5, 0, "dv5")]},
             "movie/local/q3Zp0Lw8": {"library": L0, "name": "Summer 2019", "year": 2019, "image": True,
                                      "copies": [_sparse(copy("h_1", 720, "loc1", duration=600000))]},
+            # Removed by the operator's change (T9), for the gone checks of image and previews (I4, PV4).
+            "movie/local/r7Kx2Mn4": {"library": L0, "name": "Winter 2020", "year": 2020, "image": True,
+                                     "copies": [copy("h_2", 720, "loc2", previews=True, duration=600000)]},
             "series/tmdb/1399": {"library": L1},
             "series/tmdb/1399/s1": {"library": L1},
             "series/tmdb/1399/e63056": {"library": L1, "place": {"season": 1, "episode": 1}, "ids": {"tvdb": "3254641"},
@@ -377,7 +514,8 @@ class FakeSource:
                                                              "ids": {"mbreleasegroup": "0b000000-0000-4000-8000-0000000000ff"}},
             "artist/mb/0a000000-0000-4000-8000-000000000001": {"library": L2, "name": "Simon & Garfunkel"},
         }
-        for n, (name, lyr) in enumerate((("Bridge over Troubled Water", None), ("The Boxer", "synced"))):
+        # The third track is removed by the operator's change (T9), for the gone check of lyrics (MU5).
+        for n, (name, lyr) in enumerate((("Bridge over Troubled Water", None), ("The Boxer", "synced"), ("Cecilia", "plain"))):
             c = {"id": "t_%d" % n, "durationMs": 308000, "mediaType": "audio/flac", "codec": "flac", "codecs": "fLaC",
                  "size": 2000000 + n,
                  "etag": "tr%d" % n, "sampleRate": 44100, "bitDepth": 16, "channels": 2}
@@ -408,14 +546,7 @@ class FakeSource:
         if action != "change":
             return
         with self.lock:
-            self.seq += 1
-            self.titles["movie/tmdb/680"] = {"library": self.libraries[0]["id"], "copies": [
-                {"id": "v_680", "durationMs": 8340000, "mediaType": "video/matroska", "size": 1000000, "etag": "f680",
-                 "audioTracks": [{"id": "a0", "language": "en", "codec": "aac", "codecs": "mp4a.40.2"}]}]}
-            self.changes["movie/tmdb/680"] = self.seq
-            self.titles.pop("movie/tmdb/603", None)
-            self.gone.add("movie/tmdb/603")
-            self.changes["movie/tmdb/603"] = self.seq
+            change_titles(self)
 
     # ---- HTTP ----------------------------------------------------------------------------------
 
@@ -546,11 +677,18 @@ class FakeSource:
         t = self.titles[key]
         return dict([("key", key), ("library", lib)] + [(k, v) for k, v in t.items() if k != "library"])
 
+    def _gone(self, key, fault):
+        """MSFP Media base 4: a title it held for its peers and no longer holds
+        is answered gone, on play, image, previews and lyrics (the fault:
+        not-found instead)."""
+        return key in self.gone and key not in self.titles and fault not in self.faults
+
     def image(self, j):
         if not isinstance(j.get("title"), str):
             return 400, BAD
-        t = self.titles.get(j["title"])
-        if not t or not j["title"].startswith("movie/local/") or t.get("image") is not True:
+        if self._gone(j["title"], "nogoneimage"):
+            return 404, GONE
+        if not has_image(j["title"], self.titles.get(j["title"])):
             return 404, NF
         return 200, dumps({"ticket": self._ticket("image")})
 
@@ -618,35 +756,17 @@ class FakeSource:
             return "queue"
         return None
 
-    @staticmethod
-    def _within(cp, track):
-        """MSFP Media playing 2.7: the copy's video and the audio track within the baseline."""
-        v = cp.get("video")
-        if v:
-            m = _AVC.fullmatch(v.get("codecs") or "")
-            col = v.get("colour") or {}
-            if v.get("codec") != "h264" or not m or int(m.group(2), 16) not in (66, 77, 100) or \
-                    not 10 <= int(m.group(3), 16) <= 41 or v.get("bitDepth") != 8 or v.get("interlaced") or \
-                    (col.get("primaries"), col.get("transfer"), col.get("matrix")) != (1, 1, 1):
-                return False
-        return track is None or (track.get("codec") == "aac" and track.get("codecs") == "mp4a.40.2"
-                                 and 1 <= track.get("channels", 0) <= 2 and 1 <= track.get("sampleRate", 0) <= 48000)
+    _within = staticmethod(within_baseline)
 
     def _baseline(self, cp, audio, cap=0):
         """The baseline's method (2.7): left unchanged only within it, and
         within the cap."""
         if "musicbaseline" in self.faults and not cp.get("video"):
             return "remux"                  # the fault: a track's FLAC left as it is
-        under = not cap or cp["size"] * 8 / cp["durationMs"] <= cap or "baselinecap" in self.faults
+        under = not over_cap(cp, cap) or "baselinecap" in self.faults
         return "remux" if self._within(cp, audio) and under else "transcode"
 
-    @staticmethod
-    def _default_audio(cp, asked):
-        tracks = cp.get("audioTracks") or []
-        if not tracks and cp.get("codec"):
-            return {k: cp[k] for k in ("codec", "codecs", "channels", "sampleRate", "bitDepth") if k in cp}
-        return next((a for a in tracks if a["id"] == asked), None) or next(
-            (a for a in tracks if a.get("default")), tracks[0] if tracks else None)
+    _default_audio = staticmethod(default_audio)
 
     def play(self, j):
         if self.play_refusal(j):
@@ -657,8 +777,8 @@ class FakeSource:
         if {"play": lim["streams"], "download": lim["downloads"]}[purpose] == 0:
             return 409, busy
         copies = self._copies(t)
-        if t in self.gone and t not in self.titles:
-            return 404, problem(404, "gone", "No longer held")
+        if self._gone(t, "nogone"):
+            return 404, GONE
         if t not in self.titles or not copies:
             return 404, NF
         cp = next((c for c in copies if c["id"] == j.get("versionId")), None) or copies[0]
@@ -701,14 +821,15 @@ class FakeSource:
         if tr.get("videoCodec") == "copy" and "burnSubtitle" in tr:
             return 409, target
         audio = self._default_audio(cp, j.get("audioTrack"))
-        cap = min([x for x in (j.get("maxBitrateKbps", 0), lim["bitrateKbps"]) if x] or [0])
+        # Step 6's cap, for play only: the lowest non-zero of the request's and
+        # the carrier's; a transcode's own besides.
+        cap = min([x for x in (j.get("maxBitrateKbps", 0), lim["bitrateKbps"]) if x] or [0]) if purpose == "play" else 0
         served_codecs, seg = None, None
-        over = cap and (not cp["durationMs"] or cp["size"] * 8 / cp["durationMs"] > cap)
-        if delivery in ("file", "remux") and over:
+        if delivery in ("file", "remux") and over_cap(cp, cap):
             return 409, refused             # bandwidth: the copy's overall rate above the cap (2.2 step 7)
         tcap = min([x for x in (cap, tr.get("maxBitrateKbps", 0)) if x] or [0])    # step 6: the transcode's cap too
-        if purpose == "play" and delivery == "transcode" and tr.get("videoCodec") == "copy" and cp.get("video") and tcap \
-                and (not cp["durationMs"] or cp["size"] * 8 / cp["durationMs"] > tcap):
+        if purpose == "play" and delivery == "transcode" and tr.get("videoCodec") == "copy" and cp.get("video") \
+                and over_cap(cp, tcap):
             return 409, target              # a copied picture can't be brought within the cap (2.7)
         if delivery:
             method = {"file": "direct", "remux": "remux", "transcode": "transcode"}[delivery]
@@ -839,6 +960,8 @@ class FakeSource:
     def previews(self, j):
         if check_previews_request(j):
             return 400, BAD
+        if self._gone(j["title"], "nogonepreviews"):
+            return 404, GONE
         cp = next((c for c in self._copies(j["title"]) if c["id"] == j["versionId"]), None)
         if cp is None or not cp.get("previewLayout"):
             return 404, NF
@@ -849,25 +972,17 @@ class FakeSource:
     def lyrics(self, j):
         if check_lyrics_request(j):
             return 400, BAD
+        if self._gone(j["title"], "nogonelyrics"):
+            return 404, GONE
         cp = next((c for c in self._copies(j["title"]) if c["id"] == j["versionId"]), None)
         if cp is None or cp.get("lyrics") not in ("plain", "synced"):
             return 404, NF
-        return 200, dumps({"structuredLyrics": [{"lang": "en", "synced": True, "line": [
-            {"start": 0, "value": "I am just a poor boy"}, {"start": 4000, "value": ""}]}]})
+        return 200, LYRICS
 
     # ---- media (MSFP Media fetching 2, 3, 4.2; video 6): no browser's headers refused --------------
 
     def _master(self, p):
-        lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-INDEPENDENT-SEGMENTS"]
-        audio = p["copy"].get("audioTracks") or [] if p.get("renditions") else []
-        for i, a in enumerate(audio):
-            lines.append('#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="%s",%sDEFAULT=%s,AUTOSELECT=YES,%sURI="%s.m3u8"' % (
-                a["id"], 'LANGUAGE="%s",' % a["language"] if a.get("language") else "", "YES" if i == 0 else "NO",
-                'CHANNELS="%d",' % a["channels"] if a.get("channels") else "", a["id"]))
-        lines.append('#EXT-X-STREAM-INF:BANDWIDTH=5000000,CODECS="%s",RESOLUTION=1920x1080%s' % (
-            ",".join(p.get("codecs") or ("avc1.640028", "mp4a.40.2")), ',AUDIO="audio"' if audio else ""))
-        lines.append("v0.m3u8")
-        return ("\n".join(lines) + "\n").encode()
+        return master_playlist(p)
 
     def handle_get(self, h):
         u = urllib.parse.urlsplit(h.path)
@@ -941,24 +1056,7 @@ class FakeSource:
                              extra=[("Content-Range", "bytes %d-%d/%d" % (start, end, len(body)))])
         self.send(h, 200, body, ctype=ctype)
 
-    @staticmethod
-    def _range(rng, total):
-        """MSFP Media fetching 2.1: (start, end) of one well-formed, satisfiable Range, or None (416)."""
-        if len(rng) != 1:
-            return None
-        m = re.fullmatch(r"bytes=([0-9]{1,15})-([0-9]{1,15})?|bytes=-([0-9]{1,15})", rng[0])
-        if not m:
-            return None
-        if m.group(3) is not None:
-            cnt = int(m.group(3))
-            if cnt < 1 or total == 0:
-                return None
-            return max(total - cnt, 0), total - 1
-        start = int(m.group(1))
-        end = int(m.group(2)) if m.group(2) is not None else total - 1
-        if (m.group(2) is not None and start > end) or start >= total:
-            return None
-        return start, min(end, total - 1)
+    _range = staticmethod(byte_range)
 
     def _file(self, h, p):
         """MSFP Media fetching 3.2 and 4.3: the copy as it is, by ranges, with its ETag; a download paced."""

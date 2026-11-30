@@ -244,6 +244,8 @@ python3 conformance/selftest.py [-v] [--quick]
    its `{id}` in the paths of `progress` and `stop`, a bearer token, its
    own limits and refusal over them, the capability list; one copy whose
    listing leaves out facts, tracks of `fLaC`, the baseline in MPEG-TS,
+   a film, a local film and a track its operator's change removes,
+   answered `gone`,
    a `404` from its routing for a missing path ID): every check passes,
    but CP1, which needs a carrier that doesn't take the list.
 4. A short run against the fake as a carrier that doesn't take the
@@ -273,7 +275,10 @@ python3 conformance/selftest.py [-v] [--quick]
    served (PB13).
 
 `--quick` skips part 5. MSFP's suite runs the same checks in peer mode,
-and its self-test runs them against its fake server. It exits `0` when
+and its self-test runs them against its fake server, which began as
+this one and imports from `fake.py` the rules of the language both
+follow; the comment at the top of each fake says where they differ on
+purpose. It exits `0` when
 every part passes.
 
 ## License
