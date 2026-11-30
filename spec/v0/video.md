@@ -181,7 +181,9 @@ no bitrate: `size` × 8 / `durationMs` is its overall rate. A
 `durationMs` of 0 means the length isn't known: the rate can't be worked
 out, so such a copy is never within a cap (a fact left out, as
 [playing section 2.7](playing.md#27-delivery) says of the
-baseline): under a cap, its `file` and `remux` are refused for bandwidth
+baseline): under a cap, its `file` and `remux` are refused for bandwidth,
+a `videoCodec` of `copy` of it is refused, `409` `target-refused`
+([playing section 2.2](playing.md#22-what-the-source-does) step 7),
 and its baseline is converted; with no cap, nothing changes. It carries no
 name either: a caller builds a label from its facts (its
 height, its range, its `edition`, its codecs), in its own words.

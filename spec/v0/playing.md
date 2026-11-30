@@ -141,7 +141,9 @@ combinations of `purpose` and `delivery`, unknown values), and
    first copy (section 2.6), whatever the form of `versionId`: it is
    never malformed as a string. Then it refuses (`400`) a malformed
    `audioTrack`, and a malformed `transcode.burnSubtitle`: `s` and a
-   number from 0 to 999 without leading zeros. A track ID's number has
+   number from 0 to 999 without leading zeros. On a music track,
+   `transcode.burnSubtitle` is ignored, whatever it holds
+   ([music section 5](music.md#5-playing-a-track)). A track ID's number has
    no leading zeros, like other numbers of the language: `a01` and
    `s007` are malformed, and so is an empty string.
 5. It refuses, with the carrier's refusal, when the carrier's limits for

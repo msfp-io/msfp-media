@@ -456,8 +456,8 @@ Test cases: `opaqueKeyParts` in
 ### 4.3 Titles no public source knows: the description
 
 A title no public source names has nothing a caller could look up. So
-a `local` title carries a small description, sent by the source, beside
-the members of section 3:
+a `local` title of the kinds its content part names carries a small
+description, sent by the source, beside the members of section 3:
 
 | Field | Type | Content |
 |-------|------|---------|
