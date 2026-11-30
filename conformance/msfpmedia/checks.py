@@ -21,7 +21,7 @@ self.carrier, the carrier):
 - r.note(text), and a: the run's options (watch_changes).
 
 It keeps what it reads in libraries, libraries_answer, whole, pages,
-seq and gone_keys."""
+seq, gone_keys and gone_was (what the list said of each gone title)."""
 
 import json
 import os
@@ -184,6 +184,29 @@ class MediaChecks(StreamChecks, RevisionChecks):
         if vid is None:
             return cs[0] if cs else None
         return next((c for c in cs if c.get("id") == vid), None)
+
+    # ---- titles T9 saw gone (MSFP Media base 4: gone) ------------------------------------------
+
+    def gone_seen(self, kinds, local=False):
+        """The titles T9 saw gone, of these kinds (local ones only, with
+        local): (key, what the list said of it before, {} if nothing)."""
+        out = []
+        for k in getattr(self, "gone_keys", []):
+            vk = video_key(k)
+            kind = vk.kind if vk else music_key(k)
+            if kind in kinds and (not local or scheme_of(k) == "local"):
+                out.append((k, getattr(self, "gone_was", {}).get(k) or {}))
+        return out
+
+    def expect_gone(self, a, call, what):
+        """A call about a title T9 saw gone: the signed 404 gone (MSFP Media base 4)."""
+        Fail, _ = _x()
+        self.carrier.expect(a, 404)
+        if a.problem_type() != "gone":
+            raise Fail(self.said("%s of %s, gone in T9: a signed 404 %s, not gone (MSFP Media base 4: gone, on play, image, "
+                                 "previews and lyrics, for a title the source held for this caller)") % (
+                call, what, a.problem_type()))
+        return self.said("%s of %s, gone in T9: a signed 404 gone") % (call, what)
 
     # ---- catalog: libraries (MSFP Media listing 2) -------------------------------------------
 
@@ -481,8 +504,12 @@ class MediaChecks(StreamChecks, RevisionChecks):
             now = {t["key"] for t in after}
             # The titles the checks after this one take (play among them):
             # the list as it is now, not as it was before the change.
+            was = {t["key"]: t for t in self.whole or [] if isinstance(t, dict) and isinstance(t.get("key"), str)}
             self.whole = after
             self.gone_keys = [x for x in gone if isinstance(x, str) and x not in now]
+            # What the list said of each before (its copies, its image): what
+            # the gone checks of play, image, previews and lyrics ask of it.
+            self.gone_was = {x: was[x] for x in self.gone_keys if x in was}
             expect = (old - set(gone)) | set(new)
             if now != expect:
                 raise Fail("the changes don't add up to the new whole list: differ on %s" % sorted(expect ^ now)[:10])
@@ -735,6 +762,17 @@ class MediaChecks(StreamChecks, RevisionChecks):
                 ", a public title" if public else "", ", a local title without an image" if others else "")
         self.check("I3", "MSFP Media listing 4.4", self.said("image refusals: a signed 400 for a malformed body, 404 for a title without "
                    "an image to give"), refusals)
+
+        def gone():
+            on()
+            seen = self.gone_seen(("movie", "series", "artist", "album"), local=True)
+            if not seen:
+                raise Skip("no local film, series, artist or album seen gone (T9, with --watch-changes, removes one)")
+            k, _ = max(seen, key=lambda x: x[1].get("image") is True)    # one that had an image, when there is one
+            a = c.call("image", {"title": k})
+            return self.expect_gone(a, "image", k)
+        self.check("I4", "MSFP Media listing 4.4, base 4", "image of a local title the server no longer holds: 404 gone", gone,
+                   level="SHOULD")
 
     # ---- playback (MSFP Media playing 2-6, MSFP Media video 5, MSFP Media music 5) -------------------------------------
 

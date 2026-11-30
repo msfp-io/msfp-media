@@ -278,7 +278,8 @@ python3 conformance/selftest.py [-v] [--quick]
 and its self-test runs them against its fake server, which began as
 this one and imports from `fake.py` the rules of the language both
 follow; the comment at the top of each fake says where they differ on
-purpose. It exits `0` when
+purpose. The faults of `gone` on `play`, `image`, `previews` and
+`lyrics` (PB27, I4, PV4, MU5) run in MSFP's self-test. It exits `0` when
 every part passes.
 
 ## License

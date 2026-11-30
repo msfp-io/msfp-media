@@ -567,6 +567,18 @@ class RevisionChecks:
         self.check("PV3", "MSFP Media video 5.6", self.said("previews refusals: a signed 400 for a malformed request, 404 for a copy without "
                    "previewLayout or not offered"), refusals)
 
+        def gone():
+            need()
+            seen = [(k, cp) for k, t in self.gone_seen(("movie", "episode", "extra")) for cp in t.get("copies") or []
+                    if isinstance(cp, dict) and isinstance(cp.get("id"), str) and isinstance(cp.get("previewLayout"), dict)]
+            if not seen:
+                raise Skip("no film, episode or extra with a previewLayout seen gone (T9, with --watch-changes, removes one)")
+            k, cp = seen[0]
+            a = c.call("previews", {"title": k, "versionId": cp["id"]})
+            return self.expect_gone(a, "previews", "%s's copy %s" % (k, cp["id"]))
+        self.check("PV4", "MSFP Media video 5.6, base 4", "previews of a copy whose title the server no longer holds: 404 gone",
+                   gone, level="SHOULD")
+
     # ---- music (MSFP Media music 5, 5.2, 6) -----------------------------------------------------------
 
     def music_checks(self):
@@ -706,3 +718,17 @@ class RevisionChecks:
             return "%s: %d set(s) of lyrics kept whole; 400 without versionId, 404 for another copy" % (
                 key, len(kept["structuredLyrics"]))
         self.check("MU4", "MSFP Media music 6", "lyrics: 200 as structuredLyrics, kept whole; refusals", lyrics)
+
+        def gone():
+            self.need("music")
+            if "playback" not in self.parts_on():
+                raise Skip("playback isn't on")
+            seen = [(k, cp) for k, t in self.gone_seen(("track",)) for cp in t.get("copies") or []
+                    if isinstance(cp, dict) and isinstance(cp.get("id"), str) and cp.get("lyrics") in ("plain", "synced")]
+            if not seen:
+                raise Skip("no track with lyrics seen gone (T9, with --watch-changes, removes one)")
+            k, cp = seen[0]
+            a = c.call("lyrics", {"title": k, "versionId": cp["id"]})
+            return self.expect_gone(a, "lyrics", "%s's copy %s" % (k, cp["id"]))
+        self.check("MU5", "MSFP Media music 6, base 4", "lyrics of a copy whose track the server no longer holds: 404 gone", gone,
+                   level="SHOULD")
